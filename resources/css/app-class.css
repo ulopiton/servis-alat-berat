@@ -1,0 +1,43 @@
+@import "app.css";
+
+.btn-hapus {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem; /* gap-1 */
+
+    border-radius: 0.25rem; /* rounded-sm */
+    border: 1px solid #dc2626; /* border-red-600 */
+
+    background-color: #dc2626; /* bg-red-600 */
+    padding: 0.25rem 0.5rem; /* py-1 px-2 */
+
+    font-weight: 500; /* font-medium */
+    color: #ffffff; /* text-white */
+
+    transition: background-color 150ms ease-in-out;
+}
+
+.btn-hapus:hover {
+    background-color: #991b1b; /* hover:bg-red-800 */
+}
+
+.btn-edit {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem; /* gap-1 */
+
+    border: 1px solid #0d9488; /* border-teal-600 */
+    border-radius: 0.25rem; /* rounded-sm */
+
+    background-color: #0d9488; /* bg-teal-600 */
+    padding: 0.25rem 0.5rem; /* py-1 px-2 */
+
+    font-weight: 500; /* font-medium */
+    color: #ffffff; /* text-white */
+
+    transition: background-color 150ms ease-in-out;
+}
+
+.btn-edit:hover {
+    background-color: #0f766e; /* hover:bg-teal-700 */
+}
