@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class ApprovalController extends Controller
+{
+    public function index(Request $request): View
+    {
+        abort_unless($request->user()->can('service-requests.approve'), 403);
+
+        $workOrders = DB::table('work_orders as wo')
+            ->join('service_requests as sr', 'sr.request_number', '=', 'wo.request_number')
+            ->join('vehicles as v', 'v.id_vehicle', '=', 'sr.id_vehicle')
+            ->where('wo.wo_status_approval', 'submitted')
+            ->orderBy('wo.created_at')
+            ->get([
+                'wo.wo_number', 'wo.request_number', 'wo.created_at',
+                'sr.driver_name', 'sr.last_km', 'sr.complaint',
+                'v.plat_kendaraan', 'v.nomor_body', 'v.merek_kendaraan',
+            ]);
+
+        $items = DB::table('work_order_items as woi')
+            ->join('items as i', 'i.code_item', '=', 'woi.code_item')
+            ->whereIn('woi.wo_number', $workOrders->pluck('wo_number'))
+            ->orderBy('i.nama_item')
+            ->get(['woi.wo_number', 'woi.code_item', 'woi.serial_number', 'woi.quantity', 'i.nama_item', 'i.satuan_item'])
+            ->groupBy('wo_number');
+
+        return view('approvals.index', compact('workOrders', 'items'));
+    }
+
+    public function decide(Request $request, string $workOrder): RedirectResponse
+    {
+        abort_unless($request->user()->can('service-requests.approve'), 403);
+        $validated = $request->validate([
+            'approval_decision' => ['required', Rule::in(['approved', 'rejected'])],
+            'alasan' => ['nullable', 'string', 'max:5000', 'required_if:approval_decision,rejected'],
+        ]);
+
+        DB::transaction(function () use ($request, $workOrder, $validated): void {
+            $record = DB::table('work_orders')->where('wo_number', $workOrder)->lockForUpdate()->first();
+            abort_if($record === null, 404);
+            abort_unless($record->wo_status_approval === 'submitted', 409, 'Work order ini sudah diproses.');
+
+            DB::table('work_orders')->where('wo_number', $workOrder)->update([
+                'wo_status_approval' => $validated['approval_decision'],
+                'updated_at' => now(),
+            ]);
+            DB::table('approval')->insert([
+                'accounting_id' => $request->user()->id_user,
+                'wo_number' => $workOrder,
+                'approval_decision' => $validated['approval_decision'],
+                'alasan' => $validated['alasan'] ?? null,
+                'decided_at' => now(),
+            ]);
+
+            if ($validated['approval_decision'] === 'rejected') {
+                $serials = DB::table('work_order_items')->where('wo_number', $workOrder)->whereNotNull('serial_number')->pluck('serial_number');
+                DB::table('item_units')->whereIn('serial_number', $serials)->where('status', 'reserved')->update(['status' => 'available']);
+            }
+        });
+
+        return redirect()->route('approvals.index')->with('success', "Work order {$workOrder} berhasil ".($validated['approval_decision'] === 'approved' ? 'disetujui.' : 'ditolak.'));
+    }
+}

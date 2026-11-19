@@ -13,9 +13,8 @@ return new class extends Migration
     {
         Schema::create('drivers', function (Blueprint $table) {
             $table->id('id_driver');
-            $table->string('code_driver', 20);
             $table->string('nama_driver')->unique();
-            $table->string('nik_driver')->unique();
+            $table->string('nik_driver',16)->unique();
             $table->boolean('is_active')->default(true);
         });
     }

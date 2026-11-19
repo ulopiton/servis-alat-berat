@@ -51,19 +51,19 @@
                 </button>
                 <ul id="dropdown-master" class="hidden py-2 space-y-2">
                     <li>
-                        @if (auth()->user()->canAccessRole('admin'))
-                            <a href="{{ route('users.index') }}"
+                        @if (auth()->user()->can('drivers.view'))
+                            <a href="{{ route('drivers.index') }}"
                                 class="flex items-center pl-4 px-2 py-1.5 gap-3 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24">
                                     <path fill="currentColor"
-                                        d="m11.91 13.999l7.843.001a2.25 2.25 0 0 1 2.25 2.25v.905A3.75 3.75 0 0 1 20.696 20C19.13 21.345 16.89 22.002 14 22.002h-.179a1.76 1.76 0 0 0 .026-1.502l.153.002c2.56 0 4.458-.556 5.719-1.639a2.25 2.25 0 0 0 .784-1.707v-.905a.75.75 0 0 0-.75-.75h-7.776A5.6 5.6 0 0 0 11.91 14M6.5 10.5a4.5 4.5 0 0 1 3.46 7.377l2.823 2.814a.75.75 0 0 1-.975 1.134l-.085-.072l-2.903-2.896A4.5 4.5 0 1 1 6.5 10.5m0 1.5a3 3 0 1 0 0 6a3 3 0 0 0 0-6M14 2.005a5 5 0 1 1 0 10a5 5 0 0 1 0-10m0 1.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7" />
+                                        d="M7 6.253V7H4.25A2.25 2.25 0 0 0 2 9.25v8.497a2.25 2.25 0 0 0 2.25 2.25h15.5a2.25 2.25 0 0 0 2.25-2.25V9.25A2.25 2.25 0 0 0 19.75 7H17v-.747a2.25 2.25 0 0 0-2.25-2.25h-5.5A2.25 2.25 0 0 0 7 6.253m2.25-.75h5.5a.75.75 0 0 1 .75.75V7h-7v-.747a.75.75 0 0 1 .75-.75m-2.25 3h1.5V8.5h7v.003H17V8.5h2.75a.75.75 0 0 1 .75.75v2.25h-3v-.75a.75.75 0 0 0-1.5 0v.75H8v-.75a.75.75 0 0 0-1.5 0v.75h-3V9.25a.75.75 0 0 1 .75-.75H7zM16 13v1.25a.75.75 0 0 0 1.5 0V13h3v4.747a.75.75 0 0 1-.75.75H4.25a.75.75 0 0 1-.75-.75V13h3v1.25a.75.75 0 0 0 1.5 0V13z" />
                                 </svg>
-                                User
+                                Sopir
                             </a>
                         @endif
                     </li>
                     <li>
-                        @if (auth()->user()->canAccessRole('admin'))
+                        @if (auth()->user()->can('vehicles.view'))
                             <a href="{{ route('vehicles.index') }}"
                                 class="flex items-center pl-4 px-2 py-1.5 gap-3 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24">
@@ -75,7 +75,7 @@
                         @endif
                     </li>
                     <li>
-                        @if (auth()->user()->canAccessRole('admin'))
+                        @if (auth()->user()->can('mechanics.view'))
                             <a href="{{ route('mechanics.index') }}"
                                 class="flex items-center pl-4 px-2 py-1.5 gap-3 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 20 20">
@@ -87,12 +87,12 @@
                         @endif
                     </li>
                     <li>
-                        @if (auth()->user()->canAccessRole('admin'))
+                        @if (auth()->user()->can('items.view'))
                             <a href="{{ route('items.index') }}"
                                 class="flex items-center pl-4 px-2 py-1.5 gap-3 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24">
                                     <path fill="currentColor"
-                                        d="M7 6.253V7H4.25A2.25 2.25 0 0 0 2 9.25v8.497a2.25 2.25 0 0 0 2.25 2.25h15.5a2.25 2.25 0 0 0 2.25-2.25V9.25A2.25 2.25 0 0 0 19.75 7H17v-.747a2.25 2.25 0 0 0-2.25-2.25h-5.5A2.25 2.25 0 0 0 7 6.253m2.25-.75h5.5a.75.75 0 0 1 .75.75V7h-7v-.747a.75.75 0 0 1 .75-.75m-2.25 3h1.5V8.5h7v.003H17V8.5h2.75a.75.75 0 0 1 .75.75v2.25h-3v-.75a.75.75 0 0 0-1.5 0v.75H8v-.75a.75.75 0 0 0-1.5 0v.75h-3V9.25a.75.75 0 0 1 .75-.75H7zM16 13v1.25a.75.75 0 0 0 1.5 0V13h3v4.747a.75.75 0 0 1-.75.75H4.25a.75.75 0 0 1-.75-.75V13h3v1.25a.75.75 0 0 0 1.5 0V13z" />
+                                        d="m11.91 13.999l7.843.001a2.25 2.25 0 0 1 2.25 2.25v.905A3.75 3.75 0 0 1 20.696 20C19.13 21.345 16.89 22.002 14 22.002h-.179a1.76 1.76 0 0 0 .026-1.502l.153.002c2.56 0 4.458-.556 5.719-1.639a2.25 2.25 0 0 0 .784-1.707v-.905a.75.75 0 0 0-.75-.75h-7.776A5.6 5.6 0 0 0 11.91 14M6.5 10.5a4.5 4.5 0 0 1 3.46 7.377l2.823 2.814a.75.75 0 0 1-.975 1.134l-.085-.072l-2.903-2.896A4.5 4.5 0 1 1 6.5 10.5m0 1.5a3 3 0 1 0 0 6a3 3 0 0 0 0-6M14 2.005a5 5 0 1 1 0 10a5 5 0 0 1 0-10m0 1.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7" />
                                 </svg>
                                 Suku Cadang
                             </a>
@@ -117,27 +117,19 @@
                 </button>
                 <ul id="dropdown-transaksi" class="hidden py-2 space-y-2">
                     <li>
-                        <a href="{{ route('stock') }}"
-                            class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24">
-                                <path fill="currentColor"
-                                    d="M13.409 2.513a3.75 3.75 0 0 0-2.818 0l-7.498 3.04A1.75 1.75 0 0 0 2 7.175v9.653a1.75 1.75 0 0 0 1.093 1.621l7.498 3.04q.211.085.428.145q.015-.112.044-.226l.458-1.83c.162-.648.497-1.24.97-1.712l.26-.26v-6.84L20.5 7.773v3.235a3.3 3.3 0 0 1 1.5.253V7.175a1.75 1.75 0 0 0-1.093-1.622zm-2.254 1.39a2.25 2.25 0 0 1 1.69 0l6.593 2.673l-2.67 1.03L9.241 4.68zM7.215 5.5l7.477 2.908l-2.69 1.039L4.59 6.565zM3.5 7.75l7.75 3.014v9.371l-.095-.036l-7.499-3.04a.25.25 0 0 1-.156-.232zm15.6 4.92l-5.903 5.903a2.7 2.7 0 0 0-.706 1.247l-.458 1.831a1.087 1.087 0 0 0 1.319 1.318l1.83-.457a2.7 2.7 0 0 0 1.248-.707l5.902-5.902A2.286 2.286 0 0 0 19.1 12.67" />
-                            </svg>
-                            <span class="flex-1 ms-3 whitespace-nowrap">Pergerakan Stock</span>
-                        </a>
+                        @if (auth()->user()->can('service-requests.view'))
+                            <a href="{{ route('pengajuan') }}"
+                                class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24">
+                                    <path fill="currentColor"
+                                        d="M3 6.25A3.25 3.25 0 0 1 6.25 3h11.5A3.25 3.25 0 0 1 21 6.25v5.658a1.4 1.4 0 0 0-.988-.791a5 5 0 0 0-.512-.085V8.5h-15v9.25c0 .966.784 1.75 1.75 1.75h5.676l-.186.186A2.5 2.5 0 0 0 11.044 21H6.25A3.25 3.25 0 0 1 3 17.75zm16.5 0a1.75 1.75 0 0 0-1.75-1.75H6.25A1.75 1.75 0 0 0 4.5 6.25V7h15zM12.075 21a1.5 1.5 0 0 1 .372-.607l2.73-2.73a4.074 4.074 0 0 1 4.622-5.57a.414.414 0 0 1 .332.417a.5.5 0 0 1-.147.346l-1.905 1.904a1.527 1.527 0 0 0 2.16 2.16l1.905-1.904c.255-.255.685-.168.762.185a4.075 4.075 0 0 1-5.57 4.622l-2.729 2.73A1.527 1.527 0 0 1 12.075 21m5.499 0h.146l-.116-.03z" />
+                                </svg>
+                                <span class="flex-1 ms-3 whitespace-nowrap">Pengajuan Servis</span>
+                            </a>
+                        @endif
                     </li>
                     <li>
-                        <a href="{{ route('pengajuan') }}"
-                            class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24">
-                                <path fill="currentColor"
-                                    d="M3 6.25A3.25 3.25 0 0 1 6.25 3h11.5A3.25 3.25 0 0 1 21 6.25v5.658a1.4 1.4 0 0 0-.988-.791a5 5 0 0 0-.512-.085V8.5h-15v9.25c0 .966.784 1.75 1.75 1.75h5.676l-.186.186A2.5 2.5 0 0 0 11.044 21H6.25A3.25 3.25 0 0 1 3 17.75zm16.5 0a1.75 1.75 0 0 0-1.75-1.75H6.25A1.75 1.75 0 0 0 4.5 6.25V7h15zM12.075 21a1.5 1.5 0 0 1 .372-.607l2.73-2.73a4.074 4.074 0 0 1 4.622-5.57a.414.414 0 0 1 .332.417a.5.5 0 0 1-.147.346l-1.905 1.904a1.527 1.527 0 0 0 2.16 2.16l1.905-1.904c.255-.255.685-.168.762.185a4.075 4.075 0 0 1-5.57 4.622l-2.729 2.73A1.527 1.527 0 0 1 12.075 21m5.499 0h.146l-.116-.03z" />
-                            </svg>
-                            <span class="flex-1 ms-3 whitespace-nowrap">Pengajuan Servis</span>
-                        </a>
-                    </li>
-                    <li>
-                        @if (auth()->user()->canAccessRole('admin'))
+                        @if (auth()->user()->can('work-orders.view'))
                             <a href="{{ route('work_orders.index') }}"
                                 class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group {{ request()->routeIs('work_orders.*') ? 'bg-teal-50 text-teal-700' : '' }}">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24">
@@ -145,6 +137,18 @@
                                         d="M16.25 2a.75.75 0 0 0-.67.415l-1 2a.75.75 0 0 0 .019.707L15.5 6.7V12h-.75a.75.75 0 0 0-.75.75v5.75a3.5 3.5 0 1 0 7 0v-5.75a.75.75 0 0 0-.75-.75h-.75V6.7l.901-1.578a.75.75 0 0 0 .02-.707l-1-2A.75.75 0 0 0 18.75 2zM18 12h-1V6.5a.75.75 0 0 0-.099-.372l-.8-1.402l.613-1.226h1.573l.613 1.226l-.801 1.402A.75.75 0 0 0 18 6.5zm-2.5 6.5V16h4v2.5a2 2 0 1 1-4 0m4-4h-4v-1h4zM9.526 2.136a.75.75 0 0 0-1.026.697V6.5a1 1 0 0 1-2 0V2.833a.75.75 0 0 0-1.027-.697a5.502 5.502 0 0 0-.509 9.996v7.332a2.536 2.536 0 0 0 5.072 0v-7.332a5.502 5.502 0 0 0-.51-9.996M10 6.5V4.127a4.002 4.002 0 0 1-.996 6.831a.75.75 0 0 0-.468.695v7.811a1.036 1.036 0 0 1-2.072 0v-7.811a.75.75 0 0 0-.468-.695A4.002 4.002 0 0 1 5 4.128V6.5a2.5 2.5 0 1 0 5 0" />
                                 </svg>
                                 <span class="flex-1 ms-3 whitespace-nowrap">Work Order</span>
+                            </a>
+                        @endif
+                    </li>
+                    <li>
+                        @if (auth()->user()->can('service-requests.approve'))
+                            <a href="{{ route('approvals.index') }}"
+                                class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group {{ request()->routeIs('approvals.*') ? 'bg-teal-50 text-teal-700' : '' }}">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m5 12 4 4L19 6" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                                </svg>
+                                <span class="flex-1 ms-3 whitespace-nowrap">Approval Work Order</span>
                             </a>
                         @endif
                     </li>
@@ -167,34 +171,40 @@
                 </button>
                 <ul id="dropdown-report" class="hidden py-2 space-y-2">
                     <li>
-                        <a href="{{ route('reports.show', 'stock-movements') }}"
-                            class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24">
-                                <path fill="currentColor"
-                                    d="M10 12.25a.75.75 0 0 1 .75-.75h5.5a.75.75 0 0 1 0 1.5h-5.5a.763.763 0 0 1-.75-.75M12 16v-.75c0-.258-.04-.511-.115-.75h4.365a.75.75 0 0 1 0 1.5zm0 3v-1.5h4.25a.75.75 0 0 1 0 1.5zm-6.5-7.95q-.32.066-.618.214l-.882.44V4a2 2 0 0 1 2-2h6.172c.515 0 1.047.22 1.413.586l5.829 5.828A2 2 0 0 1 20 9.828V20a2 2 0 0 1-2 2h-7.404l.022-.011a2.5 2.5 0 0 0 1.268-1.489H18a.5.5 0 0 0 .5-.5V10H14a2 2 0 0 1-2-2V3.5H6a.5.5 0 0 0-.5.5zM17.378 8.5L13.5 4.621V8a.5.5 0 0 0 .5.5zm-7.207 5.408l-3.5-1.75a1.5 1.5 0 0 0-1.342 0l-3.5 1.75A1.5 1.5 0 0 0 1 15.25v4.503a1.5 1.5 0 0 0 .83 1.342l3.5 1.75a1.5 1.5 0 0 0 1.34 0l3.5-1.75a1.5 1.5 0 0 0 .83-1.342V15.25a1.5 1.5 0 0 0-.83-1.342m-7.618 1.368a.5.5 0 0 1 .67-.223L6 16.44l2.776-1.388a.5.5 0 1 1 .448.894L6.5 17.31v3.19a.5.5 0 1 1-1 0v-3.19l-2.724-1.363a.5.5 0 0 1-.223-.67" />
-                            </svg>
-                            <span class="flex-1 ms-3 whitespace-nowrap">Pergerakan Stok</span>
-                        </a>
+                        @if (auth()->user()->can('reports.view'))
+                            <a href="{{ route('reports.show', 'stock-movements') }}"
+                                class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24">
+                                    <path fill="currentColor"
+                                        d="M10 12.25a.75.75 0 0 1 .75-.75h5.5a.75.75 0 0 1 0 1.5h-5.5a.763.763 0 0 1-.75-.75M12 16v-.75c0-.258-.04-.511-.115-.75h4.365a.75.75 0 0 1 0 1.5zm0 3v-1.5h4.25a.75.75 0 0 1 0 1.5zm-6.5-7.95q-.32.066-.618.214l-.882.44V4a2 2 0 0 1 2-2h6.172c.515 0 1.047.22 1.413.586l5.829 5.828A2 2 0 0 1 20 9.828V20a2 2 0 0 1-2 2h-7.404l.022-.011a2.5 2.5 0 0 0 1.268-1.489H18a.5.5 0 0 0 .5-.5V10H14a2 2 0 0 1-2-2V3.5H6a.5.5 0 0 0-.5.5zM17.378 8.5L13.5 4.621V8a.5.5 0 0 0 .5.5zm-7.207 5.408l-3.5-1.75a1.5 1.5 0 0 0-1.342 0l-3.5 1.75A1.5 1.5 0 0 0 1 15.25v4.503a1.5 1.5 0 0 0 .83 1.342l3.5 1.75a1.5 1.5 0 0 0 1.34 0l3.5-1.75a1.5 1.5 0 0 0 .83-1.342V15.25a1.5 1.5 0 0 0-.83-1.342m-7.618 1.368a.5.5 0 0 1 .67-.223L6 16.44l2.776-1.388a.5.5 0 1 1 .448.894L6.5 17.31v3.19a.5.5 0 1 1-1 0v-3.19l-2.724-1.363a.5.5 0 0 1-.223-.67" />
+                                </svg>
+                                <span class="flex-1 ms-3 whitespace-nowrap">Pergerakan Suku Cadang</span>
+                            </a>
+                        @endif
                     </li>
                     <li>
-                        <a href="{{ route('reports.show', 'service-requests') }}"
-                            class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24">
-                                <path fill="currentColor"
-                                    d="M18 20.5h-5.013a2.37 2.37 0 0 1-.756 1.5H18a2 2 0 0 0 2-2V9.828a2 2 0 0 0-.586-1.414l-5.829-5.828A2.05 2.05 0 0 0 12.172 2H6a2 2 0 0 0-2 2v7h1.5V4a.5.5 0 0 1 .5-.5h6V8a2 2 0 0 0 2 2h4.5v10a.5.5 0 0 1-.5.5m-.622-12H14a.5.5 0 0 1-.5-.5V4.621zM13 17.5V19h2.25A1.75 1.75 0 0 0 17 17.25v-4a1.75 1.75 0 0 0-1.75-1.75H9.18c.466.34.814.83.973 1.399a2.38 2.38 0 0 1 1.347.884V13h3.75a.25.25 0 0 1 .25.25v1.25h-3.599l.75 1.5H15.5v1.25a.25.25 0 0 1-.25.25zM2.604 12C1.718 12 1 12.718 1 13.604v6.417c0 .65.387 1.21.944 1.462a1.834 1.834 0 0 0 3.582.142h1.032a1.834 1.834 0 0 0 3.55 0h.517c.76 0 1.375-.616 1.375-1.375v-2.992c0-.213-.05-.424-.145-.615l-1.025-2.05a1.38 1.38 0 0 0-1.23-.76h-.35v-.229c0-.886-.718-1.604-1.604-1.604zm6.646 4.583V14.75h.35c.174 0 .332.098.41.253l.79 1.58zm-6.417 4.584a.917.917 0 1 1 1.834 0a.917.917 0 0 1-1.834 0m5.5.916a.917.917 0 1 1 0-1.833a.917.917 0 0 1 0 1.833" />
-                            </svg>
-                            <span class="flex-1 ms-3 whitespace-nowrap">Pengajuan Servis</span>
-                        </a>
+                        @if (auth()->user()->can('reports.view'))
+                            <a href="{{ route('reports.show', 'service-requests') }}"
+                                class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24">
+                                    <path fill="currentColor"
+                                        d="M18 20.5h-5.013a2.37 2.37 0 0 1-.756 1.5H18a2 2 0 0 0 2-2V9.828a2 2 0 0 0-.586-1.414l-5.829-5.828A2.05 2.05 0 0 0 12.172 2H6a2 2 0 0 0-2 2v7h1.5V4a.5.5 0 0 1 .5-.5h6V8a2 2 0 0 0 2 2h4.5v10a.5.5 0 0 1-.5.5m-.622-12H14a.5.5 0 0 1-.5-.5V4.621zM13 17.5V19h2.25A1.75 1.75 0 0 0 17 17.25v-4a1.75 1.75 0 0 0-1.75-1.75H9.18c.466.34.814.83.973 1.399a2.38 2.38 0 0 1 1.347.884V13h3.75a.25.25 0 0 1 .25.25v1.25h-3.599l.75 1.5H15.5v1.25a.25.25 0 0 1-.25.25zM2.604 12C1.718 12 1 12.718 1 13.604v6.417c0 .65.387 1.21.944 1.462a1.834 1.834 0 0 0 3.582.142h1.032a1.834 1.834 0 0 0 3.55 0h.517c.76 0 1.375-.616 1.375-1.375v-2.992c0-.213-.05-.424-.145-.615l-1.025-2.05a1.38 1.38 0 0 0-1.23-.76h-.35v-.229c0-.886-.718-1.604-1.604-1.604zm6.646 4.583V14.75h.35c.174 0 .332.098.41.253l.79 1.58zm-6.417 4.584a.917.917 0 1 1 1.834 0a.917.917 0 0 1-1.834 0m5.5.916a.917.917 0 1 1 0-1.833a.917.917 0 0 1 0 1.833" />
+                                </svg>
+                                <span class="flex-1 ms-3 whitespace-nowrap">Pengajuan Servis</span>
+                            </a>
+                        @endif
                     </li>
                     <li>
-                        <a href="{{ route('reports.show', 'work-orders') }}"
-                            class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24">
-                                <path fill="currentColor"
-                                    d="M5.5 4.25a.75.75 0 0 1 .75-.75H12V8a2 2 0 0 0 2 2h4.5v9.75a.75.75 0 0 1-.75.75H13V22h4.75A2.25 2.25 0 0 0 20 19.75V9.664c0-.464-.184-.909-.513-1.237l-5.914-5.914A1.75 1.75 0 0 0 12.336 2H6.25A2.25 2.25 0 0 0 4 4.25v8.018c.294-.17.636-.268 1-.268h.5zM17.44 8.5H14a.5.5 0 0 1-.5-.5V4.56zM4 16v-1.5A1.5 1.5 0 0 1 5.5 13h2A1.5 1.5 0 0 1 9 14.5V16h1.5a1.5 1.5 0 0 1 1.5 1.5V19H9v-.5a.5.5 0 0 0-1 0v.5H5v-.5a.5.5 0 0 0-1 0v.5H1v-1.5A1.5 1.5 0 0 1 2.5 16zm1-1.5V16h3v-1.5a.5.5 0 0 0-.5-.5h-2a.5.5 0 0 0-.5.5M9 20h3v1.5a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 1 21.5V20h3v.5a.5.5 0 0 0 1 0V20h3v.5a.5.5 0 0 0 1 0z" />
-                            </svg>
-                            <span class="flex-1 ms-3 whitespace-nowrap">Work Order</span>
-                        </a>
+                        @if (auth()->user()->can('reports.view'))
+                            <a href="{{ route('reports.show', 'work-orders') }}"
+                                class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24">
+                                    <path fill="currentColor"
+                                        d="M5.5 4.25a.75.75 0 0 1 .75-.75H12V8a2 2 0 0 0 2 2h4.5v9.75a.75.75 0 0 1-.75.75H13V22h4.75A2.25 2.25 0 0 0 20 19.75V9.664c0-.464-.184-.909-.513-1.237l-5.914-5.914A1.75 1.75 0 0 0 12.336 2H6.25A2.25 2.25 0 0 0 4 4.25v8.018c.294-.17.636-.268 1-.268h.5zM17.44 8.5H14a.5.5 0 0 1-.5-.5V4.56zM4 16v-1.5A1.5 1.5 0 0 1 5.5 13h2A1.5 1.5 0 0 1 9 14.5V16h1.5a1.5 1.5 0 0 1 1.5 1.5V19H9v-.5a.5.5 0 0 0-1 0v.5H5v-.5a.5.5 0 0 0-1 0v.5H1v-1.5A1.5 1.5 0 0 1 2.5 16zm1-1.5V16h3v-1.5a.5.5 0 0 0-.5-.5h-2a.5.5 0 0 0-.5.5M9 20h3v1.5a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 1 21.5V20h3v.5a.5.5 0 0 0 1 0V20h3v.5a.5.5 0 0 0 1 0z" />
+                                </svg>
+                                <span class="flex-1 ms-3 whitespace-nowrap">Work Order</span>
+                            </a>
+                        @endif
                     </li>
                 </ul>
             </li>
@@ -215,15 +225,16 @@
                 </button>
                 <ul id="dropdown-setting" class="hidden py-2 space-y-2">
                     <li>
-                        <a href="#"
-                            class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5"
-                                viewBox="0 0 24 24">
-                                <path fill="currentColor"
-                                    d="M6.25 3A3.25 3.25 0 0 0 3 6.25v11.5A3.25 3.25 0 0 0 6.25 21h6.922A3.7 3.7 0 0 1 13 19.875v-.103q0-.137.013-.272H6.25a1.75 1.75 0 0 1-1.75-1.75V6.25c0-.966.784-1.75 1.75-1.75h11.5c.966 0 1.75.784 1.75 1.75v4.895a3.5 3.5 0 0 1 1.5.906V6.25A3.25 3.25 0 0 0 17.75 3zm11.03 6.28a.75.75 0 1 0-1.06-1.06l-6.223 6.216L7.78 12.22a.75.75 0 0 0-1.06 1.06l2.745 2.746a.75.75 0 0 0 1.06 0zM21 14.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0m2 5.375C23 21.431 21.714 23 18.5 23S14 21.437 14 19.875v-.103c0-.98.794-1.772 1.773-1.772h5.454c.98 0 1.773.793 1.773 1.772z" />
-                            </svg>
-                            <span class="flex-1 ms-3 whitespace-nowrap">Permission</span>
-                        </a>
+                        @if (auth()->user()->can('roles.manage'))
+                            <a href="{{ route('permissions.index') }}"
+                                class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24">
+                                    <path fill="currentColor"
+                                        d="M6.25 3A3.25 3.25 0 0 0 3 6.25v11.5A3.25 3.25 0 0 0 6.25 21h6.922A3.7 3.7 0 0 1 13 19.875v-.103q0-.137.013-.272H6.25a1.75 1.75 0 0 1-1.75-1.75V6.25c0-.966.784-1.75 1.75-1.75h11.5c.966 0 1.75.784 1.75 1.75v4.895a3.5 3.5 0 0 1 1.5.906V6.25A3.25 3.25 0 0 0 17.75 3zm11.03 6.28a.75.75 0 1 0-1.06-1.06l-6.223 6.216L7.78 12.22a.75.75 0 0 0-1.06 1.06l2.745 2.746a.75.75 0 0 0 1.06 0zM21 14.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0m2 5.375C23 21.431 21.714 23 18.5 23S14 21.437 14 19.875v-.103c0-.98.794-1.772 1.773-1.772h5.454c.98 0 1.773.793 1.773 1.772z" />
+                                </svg>
+                                <span class="flex-1 ms-3 whitespace-nowrap">Permission Matrix</span>
+                            </a>
+                        @endif
                     </li>
                 </ul>
             </li>

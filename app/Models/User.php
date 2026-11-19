@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
+    use HasRoles;
+
     protected $table = 'users';
 
     protected $primaryKey = 'id_user';
@@ -23,8 +26,4 @@ class User extends Authenticatable
         'password',
     ];
 
-    public function canAccessRole(string $role): bool
-    {
-        return $this->role === 'it_support' || $this->role === $role;
-    }
 }

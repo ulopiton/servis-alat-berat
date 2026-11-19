@@ -7,6 +7,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use App\Models\User;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Illuminate\View\View;
 
 class AuthController extends Controller
@@ -34,6 +37,15 @@ class AuthController extends Controller
             return back()
                 ->withErrors(['username' => 'Username atau password tidak sesuai.'])
                 ->onlyInput('username');
+        }
+
+        $user = Auth::user();
+        $role = match ($user->role) {
+            'admin', 'accounting' => $user->role,
+            default => 'super_admin',
+        };
+        if (! $user->hasRole($role)) {
+            $user->syncRoles([$role]);
         }
 
         $request->session()->regenerate();
@@ -71,7 +83,7 @@ class AuthController extends Controller
             $userId = DB::table('users')->insertGetId([
                 'username' => $validated['username'],
                 'password' => Hash::make($validated['password']),
-                'role' => 'admin',
+                'role' => 'super_admin',
                 'created_by' => null,
                 'updated_by' => null,
                 'posted_by' => null,
@@ -84,10 +96,18 @@ class AuthController extends Controller
 
         if ($userId === null) {
             return redirect()->route('login')
-                ->withErrors(['username' => 'Akun admin sudah dibuat. Silakan login.']);
+                ->withErrors(['username' => 'Akun pertama sudah dibuat. Silakan login.']);
         }
 
-        Auth::loginUsingId($userId);
+        $user = User::query()->findOrFail($userId);
+        $superAdminRole = Role::findOrCreate('super_admin', 'web');
+        $rolePermission = Permission::query()->where('name', 'roles.manage')->where('guard_name', 'web')->first();
+        if ($rolePermission === null) {
+            return redirect()->route('setup')->withErrors(['username' => 'Jalankan migrasi RBAC sebelum membuat akun super admin.']);
+        }
+        $superAdminRole->givePermissionTo($rolePermission);
+        $user->assignRole($superAdminRole);
+        Auth::login($user);
         $request->session()->regenerate();
 
         return redirect()->route('home');

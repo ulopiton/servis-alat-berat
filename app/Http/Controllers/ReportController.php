@@ -15,11 +15,13 @@ class ReportController extends Controller
 
     public function index(): View
     {
+        abort_unless(auth()->user()->can('reports.view'), 403);
         return view('reports.index');
     }
 
     public function show(Request $request, string $report): View
     {
+        abort_unless($request->user()->can('reports.view'), 403);
         abort_unless(in_array($report, self::REPORTS, true), 404);
 
         $prefix = $this->filterPrefix($report);
@@ -28,7 +30,7 @@ class ReportController extends Controller
         [$title, $description, $searchPlaceholder, $columns, $query] = match ($report) {
             'stock-movements' => [
                 'Laporan Pergerakan Stok',
-                'Riwayat stok masuk, keluar, dan pengembalian.',
+                'Riwayat penggunaan suku cadang pada WO yang selesai dan pengembaliannya.',
                 'Kode, nama item, serial, atau work order',
                 ['Tanggal', 'Jenis', 'Kode item', 'Nama item', 'Nomor serial', 'Jumlah', 'Work order'],
                 $this->stockMovementQuery($filters)
@@ -37,18 +39,22 @@ class ReportController extends Controller
                     ->paginate(15)
                     ->withQueryString()
                     ->through(fn ($row): array => [
+                        '_detail_url' => route('reports.detail', [
+                            'report' => 'stock-movements',
+                            'record' => $row->movement_source === 'work-order' ? 'woi-'.$row->id_sm : $row->id_sm,
+                        ]),
                         'Tanggal' => $this->formatDate($row->created_at),
-                        'Jenis' => $this->movementType($row->tipe),
+                        'Jenis' => $row->movement_source === 'work-order' ? 'Penggunaan WO' : $this->movementType($row->quantity_status),
                         'Kode item' => $row->code_item,
                         'Nama item' => $row->nama_item,
                         'Nomor serial' => $row->serial_number ?: '—',
-                        'Jumlah' => number_format($row->qty),
+                        'Jumlah' => number_format($row->quantity),
                         'Work order' => $row->wo_number ?: '—',
                     ]),
             ],
             'service-requests' => [
                 'Laporan Pengajuan Servis',
-                'Pengajuan kendaraan, status persetujuan, dan status servis.',
+                'Pengajuan kendaraan dan status servis.',
                 'Nomor pengajuan, kendaraan, departemen, atau keluhan',
                 ['Tanggal', 'Nomor pengajuan', 'Kendaraan', 'Nomor polisi', 'Departemen', 'Keluhan', 'Status persetujuan', 'Status servis', 'Dibuat oleh'],
                 $this->serviceRequestQuery($filters)
@@ -57,6 +63,7 @@ class ReportController extends Controller
                     ->paginate(15)
                     ->withQueryString()
                     ->through(fn ($row): array => [
+                        '_detail_url' => route('reports.detail', ['report' => 'service-requests', 'record' => $row->request_number]),
                         'Tanggal' => $this->formatDate($row->created_at),
                         'Nomor pengajuan' => $row->request_number,
                         'Kendaraan' => $row->merek_kendaraan,
@@ -70,25 +77,24 @@ class ReportController extends Controller
             ],
             'work-orders' => [
                 'Laporan Work Order',
-                'Work order, kendaraan, mekanik, dan penyelesaian servis.',
-                'Nomor WO, nomor pengajuan, kendaraan, atau mekanik',
-                ['Tanggal mulai', 'Nomor work order', 'Nomor pengajuan', 'Kendaraan', 'Nomor polisi', 'Keluhan', 'Mekanik', 'Status', 'Tanggal selesai', 'Diselesaikan oleh'],
+                'Work order, kendaraan, dan status prosesnya.',
+                'Nomor WO, nomor pengajuan, kendaraan, atau keluhan',
+                ['Tanggal dibuat', 'Nomor work order', 'Nomor pengajuan', 'Kendaraan', 'Nomor polisi', 'Keluhan', 'Status approval', 'Status work order'],
                 $this->workOrderQuery($filters)
-                    ->orderByRaw('COALESCE(wo.started_at, sr.created_at) DESC')
+                    ->orderByDesc('wo.created_at')
                     ->orderByDesc('wo.wo_number')
                     ->paginate(15)
                     ->withQueryString()
                     ->through(fn ($row): array => [
-                        'Tanggal mulai' => $this->formatDate($row->started_at ?? $row->request_created_at),
+                        '_detail_url' => route('reports.detail', ['report' => 'work-orders', 'record' => $row->wo_number]),
+                        'Tanggal dibuat' => $this->formatDate($row->created_at),
                         'Nomor work order' => $row->wo_number,
                         'Nomor pengajuan' => $row->request_number,
                         'Kendaraan' => $row->merek_kendaraan,
                         'Nomor polisi' => $row->plat_kendaraan,
                         'Keluhan' => $row->complaint ?: '—',
-                        'Mekanik' => $row->mechanic_name,
-                        'Status' => $row->status === 'completed' ? 'Selesai' : 'Dalam proses',
-                        'Tanggal selesai' => $this->formatDate($row->completed_at),
-                        'Diselesaikan oleh' => $row->completer_name ?: '—',
+                        'Status approval' => $this->workOrderApprovalStatus($row->wo_status_approval),
+                        'Status work order' => $this->workOrderStatus($row->wo_status),
                     ]),
             ],
         };
@@ -107,6 +113,7 @@ class ReportController extends Controller
 
     public function export(Request $request, string $report, string $format): StreamedResponse|\Illuminate\Http\Response
     {
+        abort_unless($request->user()->can('reports.export'), 403);
         abort_unless(in_array($report, self::REPORTS, true), 404);
         abort_unless(in_array($format, ['csv', 'pdf'], true), 404);
 
@@ -137,6 +144,246 @@ class ReportController extends Controller
         return response($this->makePdf($title, $lines), 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$filename.'.pdf"',
+        ]);
+    }
+
+    public function detail(Request $request, string $report, string $record): View
+    {
+        abort_unless($request->user()->can('reports.view'), 403);
+        abort_unless(in_array($report, self::REPORTS, true), 404);
+
+        $sections = [];
+
+        if ($report === 'stock-movements') {
+            if (str_starts_with($record, 'woi-')) {
+                $itemId = substr($record, 4);
+                abort_unless(ctype_digit($itemId), 404);
+                $usage = DB::table('work_order_items as woi')
+                    ->join('work_orders as wo', 'wo.wo_number', '=', 'woi.wo_number')
+                    ->join('items as item', 'item.code_item', '=', 'woi.code_item')
+                    ->where('woi.id_wo_item', (int) $itemId)
+                    ->where('wo.wo_status', 'finished')
+                    ->first([
+                        'woi.id_wo_item', 'woi.wo_number', 'woi.code_item', 'woi.serial_number', 'woi.quantity',
+                        'wo.created_at', 'wo.request_number', 'item.nama_item', 'item.kategori_item', 'item.satuan_item',
+                    ]);
+                abort_if($usage === null, 404);
+
+                $title = 'Detail Penggunaan Suku Cadang';
+                $details = [
+                    'ID penggunaan' => 'WOI-'.$usage->id_wo_item,
+                    'Tanggal' => $this->formatDate($usage->created_at),
+                    'Jenis pergerakan' => 'Penggunaan WO',
+                    'Work order' => $usage->wo_number,
+                    'Nomor pengajuan' => $usage->request_number,
+                    'Kode item' => $usage->code_item,
+                    'Nama item' => $usage->nama_item,
+                    'Kategori' => $usage->kategori_item,
+                    'Nomor serial' => $usage->serial_number ?: 'Tanpa nomor serial',
+                    'Jumlah' => number_format($usage->quantity).' '.$usage->satuan_item,
+                ];
+
+                return view('reports.detail', compact('report', 'title', 'details', 'sections'));
+            }
+
+            abort_unless(ctype_digit($record), 404);
+            $movement = DB::table('stock_movements as movement')
+                ->join('items as item', 'item.code_item', '=', 'movement.code_item')
+                ->leftJoin('work_orders as wo', 'wo.wo_number', '=', 'movement.wo_number')
+                ->where('movement.id_sm', (int) $record)
+                ->first([
+                    'movement.id_sm', 'movement.created_at', 'movement.quantity_status', 'movement.quantity',
+                    'movement.serial_number', 'movement.wo_number', 'movement.code_item',
+                    'item.nama_item', 'item.kategori_item', 'item.satuan_item', 'wo.request_number',
+                ]);
+            abort_if($movement === null, 404);
+
+            $title = 'Detail Pergerakan Stok';
+            $details = [
+                'ID pergerakan' => $movement->id_sm,
+                'Tanggal' => $this->formatDate($movement->created_at),
+                'Jenis pergerakan' => $this->movementType($movement->quantity_status),
+                'Work order' => $movement->wo_number,
+                'Nomor pengajuan' => $movement->request_number ?: '—',
+                'Kode item' => $movement->code_item,
+                'Nama item' => $movement->nama_item,
+                'Kategori' => $movement->kategori_item,
+                'Nomor serial' => $movement->serial_number ?: 'Tanpa nomor serial',
+                'Jumlah' => number_format($movement->quantity).' '.$movement->satuan_item,
+            ];
+        } elseif ($report === 'service-requests') {
+            $serviceRequest = DB::table('service_requests as sr')
+                ->join('vehicles as vehicle', 'vehicle.id_vehicle', '=', 'sr.id_vehicle')
+                ->leftJoin('drivers as driver', 'driver.id_driver', '=', 'vehicle.id_driver')
+                ->leftJoin('users as creator', 'creator.id_user', '=', 'sr.created_by')
+                ->leftJoin('users as poster', 'poster.id_user', '=', 'sr.posted_by')
+                ->where('sr.request_number', $record)
+                ->first([
+                    'sr.request_number', 'sr.created_at', 'sr.department', 'sr.driver_name', 'sr.last_km',
+                    'sr.complaint', 'sr.servis_request_status', 'sr.servis_status', 'sr.note', 'sr.posted_at',
+                    'vehicle.plat_kendaraan', 'vehicle.nomor_body', 'vehicle.merek_kendaraan',
+                    'driver.nama_driver as current_driver_name', 'creator.username as creator_name',
+                    'poster.username as poster_name',
+                ]);
+            abort_if($serviceRequest === null, 404);
+
+            $title = 'Detail Pengajuan Servis';
+            $details = [
+                'Nomor pengajuan' => $serviceRequest->request_number,
+                'Tanggal dibuat' => $this->formatDate($serviceRequest->created_at),
+                'Dibuat oleh' => $serviceRequest->creator_name ?: '—',
+                'Kendaraan' => $serviceRequest->merek_kendaraan,
+                'Nomor polisi' => $serviceRequest->plat_kendaraan,
+                'Nomor body' => $serviceRequest->nomor_body,
+                'Driver pada pengajuan' => $serviceRequest->driver_name ?: '—',
+                'Driver kendaraan saat ini' => $serviceRequest->current_driver_name ?: '—',
+                'KM terakhir' => $serviceRequest->last_km === null ? '—' : number_format($serviceRequest->last_km).' km',
+                'Departemen' => $serviceRequest->department ?: '—',
+                'Keluhan' => $serviceRequest->complaint,
+                'Status persetujuan' => $this->requestStatus($serviceRequest->servis_request_status),
+                'Status servis' => $serviceRequest->servis_status === 'selesai' ? 'Selesai' : 'Proses',
+                'Catatan' => $serviceRequest->note ?: '—',
+                'Tanggal diposting' => $this->formatDate($serviceRequest->posted_at),
+                'Diposting oleh' => $serviceRequest->poster_name ?: '—',
+            ];
+
+            $sections = ['Work order terkait' => DB::table('work_orders')
+                ->where('request_number', $record)
+                ->orderBy('created_at')
+                ->get(['wo_number', 'created_at', 'wo_status_approval', 'wo_status'])
+                ->map(fn ($wo): array => [
+                    'Nomor WO' => $wo->wo_number,
+                    'Tanggal dibuat' => $this->formatDate($wo->created_at),
+                    'Approval' => $this->workOrderApprovalStatus($wo->wo_status_approval),
+                    'Status kerja' => $this->workOrderStatus($wo->wo_status),
+                ])->all()];
+        } else {
+            $workOrder = DB::table('work_orders as wo')
+                ->join('service_requests as sr', 'sr.request_number', '=', 'wo.request_number')
+                ->join('vehicles as vehicle', 'vehicle.id_vehicle', '=', 'sr.id_vehicle')
+                ->leftJoin('drivers as driver', 'driver.id_driver', '=', 'vehicle.id_driver')
+                ->where('wo.wo_number', $record)
+                ->first([
+                    'wo.wo_number', 'wo.request_number', 'wo.created_at', 'wo.wo_status_approval', 'wo.wo_status',
+                    'sr.driver_name', 'sr.last_km', 'sr.complaint', 'sr.department',
+                    'vehicle.plat_kendaraan', 'vehicle.nomor_body', 'vehicle.merek_kendaraan',
+                    'driver.nama_driver as current_driver_name',
+                ]);
+            abort_if($workOrder === null, 404);
+
+            $title = 'Detail Work Order';
+            $details = [
+                'Nomor work order' => $workOrder->wo_number,
+                'Tanggal dibuat' => $this->formatDate($workOrder->created_at),
+                'Status approval' => $this->workOrderApprovalStatus($workOrder->wo_status_approval),
+                'Status work order' => $this->workOrderStatus($workOrder->wo_status),
+                'Nomor pengajuan' => $workOrder->request_number,
+                'Kendaraan' => $workOrder->merek_kendaraan,
+                'Nomor polisi' => $workOrder->plat_kendaraan,
+                'Nomor body' => $workOrder->nomor_body,
+                'Driver pada pengajuan' => $workOrder->driver_name ?: '—',
+                'Driver kendaraan saat ini' => $workOrder->current_driver_name ?: '—',
+                'KM terakhir' => $workOrder->last_km === null ? '—' : number_format($workOrder->last_km).' km',
+                'Departemen' => $workOrder->department ?: '—',
+                'Keluhan' => $workOrder->complaint,
+            ];
+
+            $items = DB::table('work_order_items as woi')
+                ->join('items as item', 'item.code_item', '=', 'woi.code_item')
+                ->where('woi.wo_number', $record)
+                ->orderBy('item.nama_item')
+                ->get(['woi.code_item', 'item.nama_item', 'item.satuan_item', 'woi.serial_number', 'woi.quantity'])
+                ->map(fn ($item): array => [
+                    'Kode item' => $item->code_item,
+                    'Nama item' => $item->nama_item,
+                    'Nomor serial' => $item->serial_number ?: '—',
+                    'Jumlah' => number_format($item->quantity).' '.$item->satuan_item,
+                ])->all();
+
+            $approvals = DB::table('approval as approval')
+                ->leftJoin('users as accounting', 'accounting.id_user', '=', 'approval.accounting_id')
+                ->where('approval.wo_number', $record)
+                ->orderByDesc('approval.decided_at')
+                ->get(['approval.approval_decision', 'approval.alasan', 'approval.decided_at', 'accounting.username'])
+                ->map(fn ($approval): array => [
+                    'Keputusan' => $this->workOrderApprovalStatus($approval->approval_decision),
+                    'Tanggal keputusan' => $this->formatDate($approval->decided_at),
+                    'Diputuskan oleh' => $approval->username ?: '—',
+                    'Alasan' => $approval->alasan ?: '—',
+                ])->all();
+
+            $attachments = DB::table('attachments')->where('wo_number', $record)
+                ->whereNotNull('file_path')->orderBy('id')->get(['id', 'file_path'])
+                ->map(function ($attachment) use ($record): array {
+                    $filename = basename($attachment->file_path);
+                    $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+                    $isImage = in_array($extension, ['jpg', 'jpeg', 'png'], true);
+
+                    return [
+                        'id' => $attachment->id,
+                        'name' => $filename,
+                        'is_image' => $isImage,
+                        'exists' => \Illuminate\Support\Facades\Storage::disk(config('filesystems.default'))->exists($attachment->file_path),
+                        'url' => route('reports.work-order-attachment', [
+                            'workOrder' => $record,
+                            'attachment' => $attachment->id,
+                        ]),
+                        'download_url' => route('reports.work-order-attachment', [
+                            'workOrder' => $record,
+                            'attachment' => $attachment->id,
+                            'download' => 1,
+                        ]),
+                    ];
+                })->all();
+
+            $sections = [
+                'Suku cadang' => $items,
+                'Riwayat approval' => $approvals,
+                'Lampiran' => $attachments,
+            ];
+        }
+
+        return view('reports.detail', compact('report', 'title', 'details', 'sections'));
+    }
+
+    public function workOrderAttachment(Request $request, string $workOrder, int $attachment)
+    {
+        abort_unless($request->user()->can('reports.view'), 403);
+
+        $record = DB::table('attachments')
+            ->where('id', $attachment)
+            ->where('wo_number', $workOrder)
+            ->first(['file_path']);
+        abort_if($record === null || ! $record->file_path, 404);
+
+        $disk = \Illuminate\Support\Facades\Storage::disk(config('filesystems.default'));
+        abort_unless($disk->exists($record->file_path), 404);
+
+        $filename = basename($record->file_path);
+        $mimeType = $disk->mimeType($record->file_path) ?: 'application/octet-stream';
+        if ($request->boolean('download')) {
+            return response()->streamDownload(function () use ($disk, $record): void {
+                $stream = $disk->readStream($record->file_path);
+                abort_if($stream === false, 404);
+                fpassthru($stream);
+                if (is_resource($stream)) {
+                    fclose($stream);
+                }
+            }, $filename, ['Content-Type' => $mimeType]);
+        }
+
+        abort_unless(str_starts_with($mimeType, 'image/'), 404);
+        return response()->stream(function () use ($disk, $record): void {
+            $stream = $disk->readStream($record->file_path);
+            abort_if($stream === false, 404);
+            fpassthru($stream);
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }, 200, [
+            'Content-Type' => $mimeType,
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 
@@ -182,7 +429,44 @@ class ReportController extends Controller
 
     private function stockMovementQuery(array $filters)
     {
-        return DB::table('stock_movements as movement')
+        $recorded = DB::table('stock_movements as sm')->select(
+            'sm.id_sm', 'sm.created_at', 'sm.quantity_status', 'sm.quantity',
+            'sm.code_item', 'sm.serial_number', 'sm.wo_number',
+            DB::raw("'manual' as movement_source"),
+        );
+
+        $workOrderUsage = DB::table('work_order_items as woi')
+            ->join('work_orders as wo', 'wo.wo_number', '=', 'woi.wo_number')
+            ->where('wo.wo_status', 'finished')
+            ->whereNotExists(function ($query): void {
+                $query->selectRaw('1')
+                    ->from('stock_movements as existing')
+                    ->whereColumn('existing.wo_number', 'woi.wo_number')
+                    ->whereColumn('existing.code_item', 'woi.code_item')
+                    ->where('existing.quantity_status', 'out')
+                    ->whereColumn('existing.quantity', 'woi.quantity')
+                    ->where(function ($query): void {
+                        $query->whereColumn('existing.serial_number', 'woi.serial_number')
+                            ->orWhere(function ($query): void {
+                                $query->whereNull('existing.serial_number')
+                                    ->whereNull('woi.serial_number');
+                            });
+                    });
+            })
+            ->select(
+                'woi.id_wo_item as id_sm',
+                'wo.created_at',
+                DB::raw("'out' as quantity_status"),
+                'woi.quantity',
+                'woi.code_item',
+                'woi.serial_number',
+                'woi.wo_number',
+                DB::raw("'work-order' as movement_source"),
+            );
+
+        $allMovements = $recorded->unionAll($workOrderUsage);
+
+        return DB::query()->fromSub($allMovements, 'movement')
             ->join('items as item', 'item.code_item', '=', 'movement.code_item')
             ->leftJoin('work_orders as wo', 'wo.wo_number', '=', 'movement.wo_number')
             ->whereBetween('movement.created_at', [$filters['from'].' 00:00:00', $filters['to'].' 23:59:59'])
@@ -198,11 +482,12 @@ class ReportController extends Controller
             ->select(
                 'movement.id_sm',
                 'movement.created_at',
-                'movement.tipe',
-                'movement.qty',
+                'movement.quantity_status',
+                'movement.quantity',
                 'movement.code_item',
                 'movement.serial_number',
                 'movement.wo_number',
+                'movement.movement_source',
                 'item.nama_item',
             );
     }
@@ -242,9 +527,7 @@ class ReportController extends Controller
         return DB::table('work_orders as wo')
             ->join('service_requests as sr', 'sr.request_number', '=', 'wo.request_number')
             ->join('vehicles as vehicle', 'vehicle.id_vehicle', '=', 'sr.id_vehicle')
-            ->join('mechanics as mechanic', 'mechanic.id_mechanic', '=', 'wo.mechanic_name')
-            ->leftJoin('users as completer', 'completer.id_user', '=', 'wo.completed_by')
-            ->whereRaw('COALESCE(wo.started_at, sr.created_at) BETWEEN ? AND ?', [
+            ->whereBetween('wo.created_at', [
                 $filters['from'].' 00:00:00',
                 $filters['to'].' 23:59:59',
             ])
@@ -254,22 +537,18 @@ class ReportController extends Controller
                     $query->where('wo.wo_number', 'like', $search)
                         ->orWhere('wo.request_number', 'like', $search)
                         ->orWhere('vehicle.plat_kendaraan', 'like', $search)
-                        ->orWhere('sr.complaint', 'like', $search)
-                        ->orWhere('mechanic.mechanic_name', 'like', $search);
+                        ->orWhere('sr.complaint', 'like', $search);
                 });
             })
             ->select(
                 'wo.wo_number',
                 'wo.request_number',
-                'wo.started_at',
-                'wo.completed_at',
-                'wo.status',
-                'sr.created_at as request_created_at',
+                'wo.created_at',
+                'wo.wo_status_approval',
+                'wo.wo_status',
                 'sr.complaint',
                 'vehicle.plat_kendaraan',
                 'vehicle.merek_kendaraan',
-                'mechanic.mechanic_name',
-                'completer.username as completer_name',
             );
     }
 
@@ -283,11 +562,11 @@ class ReportController extends Controller
                 ['Tanggal', 'Jenis', 'Kode item', 'Nama item', 'Nomor serial', 'Jumlah', 'Work order'],
                 $records->map(fn ($row): array => [
                     $this->formatDate($row->created_at),
-                    $this->movementType($row->tipe),
+                    $row->movement_source === 'work-order' ? 'Penggunaan WO' : $this->movementType($row->quantity_status),
                     $row->code_item,
                     $row->nama_item,
                     $row->serial_number,
-                    $row->qty,
+                    $row->quantity,
                     $row->wo_number,
                 ])->all(),
             ];
@@ -313,22 +592,20 @@ class ReportController extends Controller
             ];
         }
 
-        $records = $this->workOrderQuery($filters)->orderByRaw('COALESCE(wo.started_at, sr.created_at)')->get();
+        $records = $this->workOrderQuery($filters)->orderBy('wo.created_at')->get();
 
         return [
             'Laporan Work Order',
-            ['Tanggal mulai', 'Nomor work order', 'Nomor pengajuan', 'Kendaraan', 'Nomor polisi', 'Keluhan', 'Mekanik', 'Status', 'Tanggal selesai', 'Diselesaikan oleh'],
+            ['Tanggal dibuat', 'Nomor work order', 'Nomor pengajuan', 'Kendaraan', 'Nomor polisi', 'Keluhan', 'Status approval', 'Status work order'],
             $records->map(fn ($row): array => [
-                $this->formatDate($row->started_at ?? $row->request_created_at),
+                $this->formatDate($row->created_at),
                 $row->wo_number,
                 $row->request_number,
                 $row->merek_kendaraan,
                 $row->plat_kendaraan,
                 $row->complaint,
-                $row->mechanic_name,
-                $row->status === 'completed' ? 'Selesai' : 'Dalam proses',
-                $this->formatDate($row->completed_at),
-                $row->completer_name,
+                $this->workOrderApprovalStatus($row->wo_status_approval),
+                $this->workOrderStatus($row->wo_status),
             ])->all(),
         ];
     }
@@ -336,10 +613,29 @@ class ReportController extends Controller
     private function movementType(string $type): string
     {
         return match ($type) {
-            'in' => 'Masuk',
             'out' => 'Keluar',
             'returned' => 'Dikembalikan',
             default => $type,
+        };
+    }
+
+    private function workOrderApprovalStatus(string $status): string
+    {
+        return match ($status) {
+            'draft' => 'Draft',
+            'submitted' => 'Menunggu approval',
+            'approved' => 'Disetujui',
+            'rejected' => 'Ditolak',
+            default => $status,
+        };
+    }
+
+    private function workOrderStatus(string $status): string
+    {
+        return match ($status) {
+            'proccessed' => 'Dalam proses',
+            'finished' => 'Selesai',
+            default => $status,
         };
     }
 

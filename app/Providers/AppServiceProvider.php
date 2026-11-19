@@ -19,6 +19,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Authorization is handled by Spatie permissions; no role bypass here.
     }
 }

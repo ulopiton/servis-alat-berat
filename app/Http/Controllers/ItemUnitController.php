@@ -21,8 +21,6 @@ class ItemUnitController extends Controller
             'code_item' => $codeItem,
             'tahun_produksi' => $year,
             'status' => 'available',
-            'created_at' => now(),
-            'updated_at' => now(),
         ]);
     }
 
@@ -58,7 +56,6 @@ class ItemUnitController extends Controller
             ->where('status', $from)
             ->update([
                 'status' => $to,
-                'updated_at' => now(),
             ]);
 
         if ($updated !== count($serialNumbers)) {

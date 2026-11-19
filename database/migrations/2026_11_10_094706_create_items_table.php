@@ -4,18 +4,17 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     /**
      * Run the migrations.
      */
     public function up(): void
     {
-        Schema::create('items', function (Blueprint $table) {  
+        Schema::create('items', function (Blueprint $table) {
             $table->string('code_item', 20)->primary();
             $table->string('nama_item');
             $table->string('kategori_item');
-            $table->string('satuan_item');
+            $table->string('satuan_item', 20);
             $table->boolean('is_serialized')->default(false);
         });
     }

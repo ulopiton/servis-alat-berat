@@ -83,19 +83,22 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    const serializedToggle = document.querySelector('[data-serialized-toggle]');
-    const serialEntrySection = document.querySelector('[data-serial-entry-section]');
-    const updateSerialEntryVisibility = () => {
-        serialEntrySection?.classList.toggle('hidden', !serializedToggle?.checked);
-    };
-
-    serializedToggle?.addEventListener('change', updateSerialEntryVisibility);
-    updateSerialEntryVisibility();
-
-    document.querySelectorAll('[data-serial-form]').forEach((form) => {
+    document.querySelectorAll('[data-item-form], [data-serial-form]').forEach((form) => {
         const entries = form.querySelector('[data-serial-entries]');
         const template = form.querySelector('[data-serial-row-template]');
         const addButton = form.querySelector('[data-add-serial-row]');
+        const serializedToggle = form.querySelector('[data-serialized-toggle]');
+        const serialEntrySection = form.querySelector('[data-serial-entry-section]');
+        const updateSerialEntryVisibility = () => {
+            const enabled = Boolean(serializedToggle?.checked);
+            serialEntrySection?.classList.toggle('hidden', !enabled);
+            serialEntrySection?.querySelectorAll('input').forEach((input) => {
+                input.disabled = !enabled;
+            });
+        };
+
+        serializedToggle?.addEventListener('change', updateSerialEntryVisibility);
+        updateSerialEntryVisibility();
 
         if (!entries || !template || !addButton) {
             return;

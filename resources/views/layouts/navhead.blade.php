@@ -9,7 +9,8 @@
         request()->routeIs('stock-movements.edit', 'stock.movements.edit') => [['Transaksi', null], ['Pergerakan Stock', route('stock-movements.index')], ['Edit Pergerakan Stock', null]],
         request()->routeIs('stock-movements.*', 'stock.movements.*', 'stock') => [['Transaksi', null], ['Pergerakan Stock', null]],
         request()->routeIs('work_orders.*') => [['Transaksi', null], ['Work Order', null]],
-        request()->routeIs('users.*') => [['Master Data', null], [trim($__env->yieldContent('title')) ?: 'User', null]],
+        request()->routeIs('drivers.*') => [['Master Data', null], [trim($__env->yieldContent('title')) ?: 'Driver', null]],
+        request()->routeIs('users.*') => [['Manajemen', null], [trim($__env->yieldContent('title')) ?: 'User', null]],
         request()->routeIs('vehicles.*') => [['Master Data', null], [trim($__env->yieldContent('title')) ?: 'Kendaraan', null]],
         request()->routeIs('mechanics.*') => [['Master Data', null], [trim($__env->yieldContent('title')) ?: 'Mekanik', null]],
         request()->routeIs('items.*') => [['Master Data', null], [trim($__env->yieldContent('title')) ?: 'Suku Cadang', null]],
@@ -64,7 +65,7 @@
                 <div class="ml-auto flex items-center gap-3">
                     <div class="text-right">
                         <p class="text-sm font-medium text-gray-900">{{ auth()->user()->username }}</p>
-                        <p class="text-xs text-gray-500">{{ auth()->user()->role === 'it_support' ? 'IT Support' : ucfirst(auth()->user()->role) }}</p>
+                        <p class="text-xs text-gray-500">{{ auth()->user()->getRoleNames()->map(fn ($role) => ucfirst(str_replace('_', ' ', $role)))->join(', ') ?: 'Tanpa role' }}</p>
                     </div>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf

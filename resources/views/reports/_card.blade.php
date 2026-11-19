@@ -52,20 +52,26 @@
                     @foreach ($columns as $column)
                         <th scope="col" class="whitespace-nowrap px-4 py-3">{{ $column }}</th>
                     @endforeach
+                    <th scope="col" class="whitespace-nowrap px-4 py-3 text-right">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-100">
                 @forelse ($rows as $row)
                     <tr class="hover:bg-gray-50/70">
                         @foreach ($columns as $key => $column)
-                            <td class="max-w-xs px-4 py-3 {{ in_array($key, ['Tanggal', 'Tanggal mulai', 'Tanggal selesai', 'Nomor pengajuan', 'Nomor work order', 'Work order'], true) ? 'whitespace-nowrap' : '' }}">
+                            <td class="max-w-xs px-4 py-3 {{ in_array($key, ['Tanggal', 'Tanggal dibuat', 'Nomor pengajuan', 'Nomor work order', 'Work order'], true) ? 'whitespace-nowrap' : '' }}">
                                 {{ $row[$key] ?? '—' }}
                             </td>
                         @endforeach
+                        <td class="whitespace-nowrap px-4 py-3 text-right">
+                            @if (isset($row['_detail_url']))
+                                <a href="{{ $row['_detail_url'] }}" class="inline-flex rounded-lg border border-teal-200 px-3 py-1.5 text-sm font-medium text-teal-700 hover:bg-teal-50">Detail</a>
+                            @endif
+                        </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="{{ count($columns) }}" class="px-5 py-10 text-center text-sm text-gray-500">
+                        <td colspan="{{ count($columns) + 1 }}" class="px-5 py-10 text-center text-sm text-gray-500">
                             Tidak ada data yang sesuai dengan filter.
                         </td>
                     </tr>

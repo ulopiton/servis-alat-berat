@@ -44,15 +44,15 @@
     </div>
 
     <div>
-        <label for="{{ $formIdPrefix }}-owner_kendaraan" class="mb-2 block text-sm font-medium text-gray-900">Pemilik kendaraan</label>
-        <input id="{{ $formIdPrefix }}-owner_kendaraan" name="owner_kendaraan" type="text" maxlength="255"
-            data-original-value="{{ $vehicle->owner_kendaraan ?? '' }}" placeholder="" required
-            value="{{ $useOldInput ? old('owner_kendaraan', $vehicle->owner_kendaraan ?? '') : ($vehicle->owner_kendaraan ?? '') }}"
-            class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
+        <label for="{{ $formIdPrefix }}-id_driver" class="mb-2 block text-sm font-medium text-gray-900">Driver</label>
+        <select id="{{ $formIdPrefix }}-id_driver" name="id_driver" required class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
+            <option value="">Pilih driver</option>
+            @foreach ($drivers as $driver)
+                <option value="{{ $driver->id_driver }}" @selected((string) ($useOldInput ? old('id_driver', $vehicle->id_driver ?? '') : ($vehicle->id_driver ?? '')) === (string) $driver->id_driver)>{{ $driver->nama_driver }}</option>
+            @endforeach
+        </select>
         @if ($useOldInput)
-            @error('owner_kendaraan')
-                <p data-validation-error class="mt-1 text-sm text-red-600">{{ $message }}</p>
-            @enderror
+            @error('id_driver')<p data-validation-error class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
         @endif
     </div>
 </div>

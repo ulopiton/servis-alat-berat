@@ -8,7 +8,7 @@
             <div class="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
                     <h1 class="text-2xl font-semibold text-gray-900">Manajemen Kendaraan</h1>
-                    <p class="mt-1 text-sm text-gray-500">Kelola data kendaraan dan pemiliknya.</p>
+                    <p class="mt-1 text-sm text-gray-500">Kelola kendaraan dan driver yang ditugaskan.</p>
                 </div>
                 <button type="button" data-modal-open="create-vehicle-modal"
                     class="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700 gap-2">
@@ -37,7 +37,7 @@
                         <label for="search" class="sr-only">Cari kendaraan</label>
                         <x-icon name="search" class="w-8 h-10 stroke-1 fill-gray-500"/> 
                         <input id="search" name="search" type="search"
-                            value="{{ $search }}" placeholder="Cari plat, nomor body, merek, atau pemilik"
+                            value="{{ $search }}" placeholder="Cari plat, nomor body, merek, atau driver"
                             class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
                             <button type="submit"
                                 class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
@@ -54,7 +54,7 @@
                                 <th scope="col" class="px-6 py-3">Plat kendaraan</th>
                                 <th scope="col" class="px-6 py-3">Nomor body</th>
                                 <th scope="col" class="px-6 py-3">Merek</th>
-                                <th scope="col" class="px-6 py-3">Pemilik</th>
+                                <th scope="col" class="px-6 py-3">Driver</th>
                                 <th scope="col" class="px-6 py-3 text-right">Aksi</th>
                             </tr>
                         </thead>
@@ -65,7 +65,7 @@
                                     <td class="px-6 py-4 font-medium text-gray-900">{{ $vehicle->plat_kendaraan }}</td>
                                     <td class="px-6 py-4">{{ $vehicle->nomor_body }}</td>
                                     <td class="px-6 py-4">{{ $vehicle->merek_kendaraan }}</td>
-                                    <td class="px-6 py-4">{{ $vehicle->owner_kendaraan }}</td>
+                                    <td class="px-6 py-4">{{ $vehicle->nama_driver }}</td>
                                     <td class="px-6 py-4">
                                         <div class="flex justify-end gap-3">
                                             <button type="button"

@@ -13,8 +13,46 @@ class StockMovementController extends Controller
 {
     public function __construct(private readonly ItemUnitController $units) {}
 
+    /** Record approved work order parts as outgoing stock when the work is completed. */
+    public static function recordWorkOrderUsage(string $workOrder): void
+    {
+        $lines = DB::table('work_order_items')
+            ->where('wo_number', $workOrder)
+            ->get(['code_item', 'serial_number', 'quantity']);
+
+        foreach ($lines as $line) {
+            $alreadyRecorded = DB::table('stock_movements')
+                ->where('wo_number', $workOrder)
+                ->where('code_item', $line->code_item)
+                ->where('quantity_status', 'out')
+                ->where('quantity', $line->quantity)
+                ->when($line->serial_number === null,
+                    fn ($query) => $query->whereNull('serial_number'),
+                    fn ($query) => $query->where('serial_number', $line->serial_number))
+                ->exists();
+
+            if (! $alreadyRecorded) {
+                DB::table('stock_movements')->insert([
+                    'wo_number' => $workOrder,
+                    'code_item' => $line->code_item,
+                    'serial_number' => $line->serial_number,
+                    'quantity_status' => 'out',
+                    'quantity' => $line->quantity,
+                    'created_at' => now(),
+                ]);
+            }
+
+            if ($line->serial_number !== null) {
+                DB::table('item_units')->where('serial_number', $line->serial_number)
+                    ->where('code_item', $line->code_item)->where('status', 'reserved')
+                    ->update(['status' => 'used']);
+            }
+        }
+    }
+
     public function index(): View
     {
+        abort_unless(auth()->user()->can('stock-movements.view'), 403);
         $movements = $this->movementQuery()
             ->orderByDesc('movement.created_at')
             ->orderByDesc('movement.id_sm')
@@ -22,15 +60,20 @@ class StockMovementController extends Controller
 
         $movementCounts = DB::table('stock_movements')
             ->selectRaw("
-                COALESCE(SUM(CASE WHEN tipe = 'in' THEN qty ELSE 0 END), 0) as stock_in,
-                COALESCE(SUM(CASE WHEN tipe = 'out' THEN qty ELSE 0 END), 0) as stock_out,
-                COALESCE(SUM(CASE WHEN tipe = 'returned' THEN qty ELSE 0 END), 0) as stock_returned
+                COALESCE(SUM(CASE WHEN quantity_status = 'in' THEN quantity ELSE 0 END), 0) as stock_in,
+                COALESCE(SUM(CASE WHEN quantity_status = 'out' THEN quantity ELSE 0 END), 0) as stock_out,
+                COALESCE(SUM(CASE WHEN quantity_status = 'returned' THEN quantity ELSE 0 END), 0) as stock_returned
             ")
             ->first();
 
-        $movementItems = DB::table('items')
-            ->orderBy('nama_item')
-            ->get(['code_item', 'nama_item', 'is_serialized', 'satuan_item', 'stock', 'reserved_stock']);
+        $itemColumns = ['code_item', 'nama_item', 'is_serialized', 'satuan_item'];
+        $itemColumns[] = \Illuminate\Support\Facades\Schema::hasColumn('items', 'stock')
+            ? 'stock'
+            : DB::raw('0 as stock');
+        $itemColumns[] = \Illuminate\Support\Facades\Schema::hasColumn('items', 'reserved_stock')
+            ? 'reserved_stock'
+            : DB::raw('0 as reserved_stock');
+        $movementItems = DB::table('items')->orderBy('nama_item')->get($itemColumns);
         $workOrders = DB::table('work_orders')
             ->orderByDesc('wo_number')
             ->get(['wo_number', 'request_number']);
@@ -40,6 +83,7 @@ class StockMovementController extends Controller
 
     public function edit(int $movement): View
     {
+        abort_unless(auth()->user()->can('stock-movements.update'), 403);
         $movement = $this->movementQuery()
             ->where('movement.id_sm', $movement)
             ->first();
@@ -55,6 +99,7 @@ class StockMovementController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        abort_unless($request->user()->can('stock-movements.create'), 403);
         $validated = $this->validateMovement($request);
 
         DB::transaction(function () use ($validated): void {
@@ -88,6 +133,7 @@ class StockMovementController extends Controller
 
     public function update(Request $request, int $movement): RedirectResponse
     {
+        abort_unless($request->user()->can('stock-movements.update'), 403);
         $validated = $this->validateMovement($request, true);
 
         DB::transaction(function () use ($validated, $movement): void {
@@ -135,6 +181,7 @@ class StockMovementController extends Controller
 
     public function destroy(int $movement): RedirectResponse
     {
+        abort_unless(auth()->user()->can('stock-movements.delete'), 403);
         DB::transaction(function () use ($movement): void {
             $current = DB::table('stock_movements')->where('id_sm', $movement)->lockForUpdate()->first();
             abort_if($current === null, 404);
@@ -183,13 +230,13 @@ class StockMovementController extends Controller
         $record = DB::table('work_orders')
             ->where('wo_number', $workOrder)
             ->lockForUpdate()
-            ->first(['wo_number', 'status']);
+            ->first(['wo_number', 'wo_status']);
 
         if ($record === null) {
             $this->fail('wo_number', 'Work order tidak ditemukan.');
         }
 
-        if (($record->status ?? null) === 'completed') {
+        if ($record->wo_status === 'finished') {
             $this->fail('wo_number', 'Work order yang sudah selesai tidak dapat menerima pergerakan stok manual.');
         }
     }
@@ -203,9 +250,9 @@ class StockMovementController extends Controller
         $status = DB::table('work_orders')
             ->where('wo_number', $workOrder)
             ->lockForUpdate()
-            ->value('status');
+            ->value('wo_status');
 
-        if ($status === 'completed') {
+        if ($status === 'finished') {
             $this->fail('movement', 'Riwayat stok work order selesai tidak dapat diubah atau dihapus.');
         }
     }
@@ -383,12 +430,13 @@ class StockMovementController extends Controller
                 'movement.wo_number',
                 'movement.code_item',
                 'movement.serial_number',
-                'movement.tipe',
-                'movement.qty',
+                'movement.quantity_status as tipe',
+                'movement.quantity as qty',
                 'movement.created_at',
                 'items.nama_item',
                 'items.satuan_item',
                 'items.is_serialized',
+                'work_orders.wo_status',
             );
     }
 }

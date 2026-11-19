@@ -8,9 +8,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureUserRole
 {
-    public function handle(Request $request, Closure $next, string $role): Response
+    public function handle(Request $request, Closure $next, string $permission): Response
     {
-        abort_unless($request->user()?->canAccessRole($role), 403);
+        abort_unless($request->user()?->can($permission), 403);
 
         return $next($request);
     }

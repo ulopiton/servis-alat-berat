@@ -8,10 +8,10 @@
             <div class="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
                     <h1 class="text-2xl font-semibold text-gray-900">Stok suku cadang</h1>
-                    <p class="mt-1 text-sm text-gray-500">Catat dan pantau pergerakan stok masuk, keluar, dan pengembalian.</p>
+                    <p class="mt-1 text-sm text-gray-500">Pantau mutasi manual dan penggunaan suku cadang dari work order yang selesai.</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    @if (auth()->user()->canAccessRole('admin'))
+                    @if (auth()->user()->can('stock-movements.create'))
                         <a href="{{ route('items.index') }}"
                             class="rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
                             Data suku cadang
@@ -27,7 +27,7 @@
                 <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->movement->first() }}</div>
             @endif
 
-            @if (auth()->user()->canAccessRole('admin'))
+            @if (auth()->user()->can('stock-movements.create'))
                 <div class="mb-5 grid grid-cols-1 gap-4 md:grid-cols-3">
                     <article class="rounded-xl border border-teal-200 bg-white p-5 shadow-sm">
                         <div class="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-teal-50 text-2xl font-semibold text-teal-700"
@@ -87,7 +87,7 @@
                                 <th scope="col" class="px-4 py-3">Work order</th>
                                 <th scope="col" class="px-4 py-3">Jenis</th>
                                 <th scope="col" class="px-4 py-3">Jumlah</th>
-                                @if (auth()->user()->canAccessRole('admin'))
+                                @if (auth()->user()->can('stock-movements.update') || auth()->user()->can('stock-movements.delete'))
                                     <th scope="col" class="px-4 py-3 text-right">Aksi</th>
                                 @endif
                             </tr>
@@ -107,35 +107,40 @@
                                     </td>
                                     <td class="px-4 py-4">{{ $movement->wo_number ?? 'Tidak ada' }}</td>
                                     <td class="px-4 py-4">
-                                        {{ ['in' => 'Masuk', 'out' => 'Keluar', 'returned' => 'Dikembalikan'][$movement->tipe] }}
+                                        @if ($movement->tipe === 'out' && $movement->wo_number)
+                                            <span class="inline-flex rounded-md bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-700">Penggunaan WO</span>
+                                        @else
+                                            {{ ['in' => 'Masuk', 'out' => 'Keluar', 'returned' => 'Dikembalikan'][$movement->tipe] ?? $movement->tipe }}
+                                        @endif
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-4 font-medium">
                                         {{ $movement->tipe === 'out' ? '−' : '+' }}{{ $movement->qty }} {{ $movement->satuan_item }}
                                     </td>
-                                    @if (auth()->user()->canAccessRole('admin'))
+                                    @if (auth()->user()->can('stock-movements.update') || auth()->user()->can('stock-movements.delete'))
                                         <td class="px-4 py-4">
-                                            <div class="flex justify-end gap-3">
-                                                <a href="{{ route('stock-movements.edit', $movement->id_sm) }}"
-                                                    class="btn-edit">
-                                                        <x-icon name="edit" class="w-4 h-4"/>
-                                                        Edit
+                                            @if ($movement->wo_status === 'finished')
+                                                <span class="block text-right text-xs text-gray-400">Riwayat WO selesai</span>
+                                            @else
+                                                <div class="flex justify-end gap-3">
+                                                    @can('stock-movements.update')
+                                                    <a href="{{ route('stock-movements.edit', $movement->id_sm) }}" class="btn-edit">
+                                                        <x-icon name="edit" class="w-4 h-4"/> Edit
                                                     </a>
-                                                <form method="POST" action="{{ route('stock-movements.destroy', $movement->id_sm) }}"
-                                                    onsubmit="return confirm('Hapus pergerakan ini dan kembalikan stok?')">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="btn-hapus">
-                                                        <x-icon name="hapus" class="w-4 h-4"/>
-                                                        Hapus
-                                                    </button>
-                                                </form>
-                                            </div>
+                                                    @endcan
+                                                    @can('stock-movements.delete')
+                                                    <form method="POST" action="{{ route('stock-movements.destroy', $movement->id_sm) }}" onsubmit="return confirm('Hapus pergerakan ini dan kembalikan stok?')">
+                                                        @csrf @method('DELETE')
+                                                        <button type="submit" class="btn-hapus"><x-icon name="hapus" class="w-4 h-4"/> Hapus</button>
+                                                    </form>
+                                                    @endcan
+                                                </div>
+                                            @endif
                                         </td>
                                     @endif
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ auth()->user()->canAccessRole('admin') ? 6 : 5 }}"
+                                    <td colspan="{{ auth()->user()->can('stock-movements.update') || auth()->user()->can('stock-movements.delete') ? 6 : 5 }}"
                                         class="px-5 py-10 text-center text-gray-500">
                                         Belum ada riwayat pergerakan stok.
                                     </td>
@@ -151,7 +156,7 @@
         </div>
     </section>
 
-    @if (auth()->user()->canAccessRole('admin'))
+    @if (auth()->user()->can('stock-movements.create'))
         <div id="stock-movement-modal" tabindex="-1" data-modal-backdrop="static"
             aria-hidden="{{ $errors->movement->any() ? 'false' : 'true' }}"
             class="{{ $errors->movement->any() ? 'flex' : 'hidden' }} fixed inset-0 z-50 items-center justify-center overflow-y-auto overflow-x-hidden bg-gray-900/50 p-4">

@@ -4,120 +4,120 @@
 
 @section('content')
     @php
-        $statusLabels = [
-            'in_progress' => ['Dalam proses', 'bg-amber-50 text-amber-700'],
-            'completed' => ['Selesai', 'bg-teal-50 text-teal-700'],
+        $approvalLabels = [
+            'draft' => ['Draft', 'bg-gray-100 text-gray-700'],
+            'submitted' => ['Menunggu approval', 'bg-amber-50 text-amber-700'],
+            'approved' => ['Disetujui', 'bg-teal-50 text-teal-700'],
+            'rejected' => ['Ditolak', 'bg-red-50 text-red-700'],
         ];
-        $editMode = $editWorkOrder !== null;
+        $statusLabels = ['in_progress' => 'Dalam proses', 'completed' => 'Selesai'];
+        $resubmitMode = $editWorkOrder !== null && old('resubmit') === '1';
+        $editMode = $editWorkOrder !== null && ! $resubmitMode;
         $autoOpenModal = $errors->any() && old('work_order_form') === '1';
+        $oldItems = old('items', [['code_item' => '', 'serial_number' => '', 'quantity' => 1]]);
+        if (! is_array($oldItems) || $oldItems === []) {
+            $oldItems = [['code_item' => '', 'serial_number' => '', 'quantity' => 1]];
+        }
+        $itemCatalogPayload = $itemCatalog->map(fn ($item) => [
+            'code' => $item->code_item,
+            'name' => $item->nama_item,
+            'serialized' => (bool) $item->is_serialized,
+            'serials' => $item->serials,
+        ])->values();
     @endphp
+
     <section class="flex-1 bg-gray-100 p-4 sm:p-5">
         <div class="mx-auto max-w-screen-2xl px-4 lg:px-12">
             <div class="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
                     <h1 class="text-2xl font-semibold text-gray-900">Work Order</h1>
-                    <p class="mt-1 text-sm text-gray-500">Kelola pekerjaan servis dan pemakaian suku cadang.</p>
+                    <p class="mt-1 text-sm text-gray-500">Buat work order dari catatan servis dan kirim untuk approval.</p>
                 </div>
-                <button type="button" data-work-order-create
-                    class="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
-                    + Buat Work Order
-                </button>
+                @can('work-orders.create')
+                    <button type="button" data-work-order-create class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
+                        + Buat Work Order
+                    </button>
+                @endcan
             </div>
 
             @if (session('success'))
                 <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}</div>
-            @endif
-            @if (session('error'))
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ session('error') }}</div>
             @endif
             @if ($errors->any() && ! $autoOpenModal)
                 <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->first() }}</div>
             @endif
 
             <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                <form method="GET" action="{{ route('work_orders.index') }}"
-                    class="flex flex-col gap-3 border-b border-gray-100 p-5 sm:flex-row sm:items-center">
+                <form method="GET" action="{{ route('work_orders.index') }}" class="flex flex-col gap-3 border-b border-gray-100 p-5 sm:flex-row sm:items-center">
                     <label for="work-order-search" class="sr-only">Cari work order</label>
-                    <input id="work-order-search" name="search" type="search" value="{{ $search }}"
-                        placeholder="Cari nomor WO, pengajuan, kendaraan, atau mekanik"
+                    <input id="work-order-search" name="search" type="search" value="{{ $search }}" placeholder="Cari nomor WO, pengajuan, keluhan, atau plat kendaraan"
                         class="block w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-700 sm:max-w-md">
-                    <button type="submit"
-                        class="rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                        Cari
-                    </button>
+                    <button type="submit" class="rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">Cari</button>
                 </form>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full min-w-240 text-left text-sm text-gray-600">
+                    <table class="w-full min-w-[950px] text-left text-sm text-gray-600">
                         <thead class="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
                             <tr>
-                                <th scope="col" class="px-5 py-3">Work Order</th>
-                                <th scope="col" class="px-4 py-3">Pengajuan / kendaraan</th>
-                                <th scope="col" class="px-4 py-3">Mekanik</th>
-                                <th scope="col" class="px-4 py-3">Waktu</th>
-                                <th scope="col" class="px-4 py-3">Status</th>
-                                <th scope="col" class="px-4 py-3 text-right">Aksi</th>
+                                <th class="px-5 py-3">Work Order</th>
+                                <th class="px-4 py-3">Pengajuan / kendaraan</th>
+                                <th class="px-4 py-3">Tanggal pengajuan</th>
+                                <th class="px-4 py-3">Suku cadang</th>
+                                <th class="px-4 py-3">Approval</th>
+                                <th class="px-4 py-3">Status kerja</th>
+                                <th class="px-4 py-3 text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100">
                             @forelse ($workOrders as $workOrder)
                                 @php
-                                    [$statusLabel, $statusClass] = $statusLabels[$workOrder->status] ?? ['Tidak diketahui', 'bg-gray-100 text-gray-700'];
+                                    [$approvalLabel, $approvalClass] = $approvalLabels[$workOrder->wo_status_approval] ?? ['Tidak diketahui', 'bg-gray-100 text-gray-700'];
                                 @endphp
                                 <tr>
-                                    <td class="whitespace-nowrap px-5 py-4">
-                                        <span class="font-semibold text-gray-900">{{ $workOrder->wo_number }}</span>
-                                        <span class="mt-1 block text-xs text-gray-500">{{ $workOrder->item_count }} item diminta</span>
-                                    </td>
+                                    <td class="whitespace-nowrap px-5 py-4 font-semibold text-gray-900">{{ $workOrder->wo_number }}</td>
                                     <td class="px-4 py-4">
-                                        <a href="{{ route('pengajuan.show', $workOrder->request_number) }}"
-                                            class="font-medium text-teal-700 hover:underline">{{ $workOrder->request_number }}</a>
+                                        <a href="{{ route('pengajuan.show', $workOrder->request_number) }}" class="font-medium text-teal-700 hover:underline">{{ $workOrder->request_number }}</a>
                                         <span class="mt-1 block text-xs text-gray-500">{{ $workOrder->plat_kendaraan }} · {{ $workOrder->complaint }}</span>
                                     </td>
+                                    <td class="whitespace-nowrap px-4 py-4">{{ \Illuminate\Support\Carbon::parse($workOrder->created_at)->format('d F Y') }}</td>
+                                    <td class="px-4 py-4">{{ $workOrder->item_count }} unit</td>
+                                    <td class="px-4 py-4"><span class="inline-flex rounded-md px-2.5 py-1 text-xs font-medium {{ $approvalClass }}">{{ $approvalLabel }}</span></td>
+                                    <td class="px-4 py-4">{{ $statusLabels[$workOrder->status] ?? $workOrder->status }}</td>
                                     <td class="px-4 py-4">
-                                        <span class="font-medium text-gray-800">{{ $workOrder->assigned_mechanic }}</span>
-                                        <span class="mt-1 block text-xs text-gray-500">
-                                            By: {{ $workOrder->completing_admin ?? ($workOrder->status === 'completed' ? 'Data lama tidak tercatat' : 'Belum selesai') }}
-                                        </span>
-                                    </td>
-                                    <td class="whitespace-nowrap px-4 py-4 text-xs">
-                                        <span>Mulai: {{ $workOrder->started_at ? \Illuminate\Support\Carbon::parse($workOrder->started_at)->format('d M Y H:i') : '—' }}</span>
-                                        <span class="mt-1 block">Selesai: {{ $workOrder->completed_at ? \Illuminate\Support\Carbon::parse($workOrder->completed_at)->format('d M Y H:i') : '—' }}</span>
-                                    </td>
-                                    <td class="px-4 py-4">
-                                        <span class="inline-flex rounded-md px-2.5 py-1 text-xs font-medium {{ $statusClass }}">{{ $statusLabel }}</span>
-                                    </td>
-                                    <td class="px-4 py-4">
-                                        @if ($workOrder->status === 'in_progress')
-                                            <div class="flex justify-end gap-3">
-                                                <button type="button"
-                                                    data-work-order-edit
-                                                    data-action="{{ route('work_orders.update', $workOrder->wo_number) }}"
-                                                    data-wo-number="{{ $workOrder->wo_number }}"
-                                                    data-request-number="{{ $workOrder->request_number }}"
-                                                    data-request-label="{{ $workOrder->request_number }} · {{ $workOrder->plat_kendaraan }} · {{ $workOrder->complaint }}"
-                                                    data-mechanic="{{ $workOrder->mechanic_name }}"
-                                                    data-started-at="{{ $workOrder->started_at ? \Illuminate\Support\Carbon::parse($workOrder->started_at)->format('Y-m-d\TH:i') : '' }}"
-                                                    data-status="{{ $workOrder->status }}"
-                                                    class="font-medium text-teal-700 hover:underline">
-                                                    Edit / Selesaikan
-                                                </button>
-                                                <form method="POST" action="{{ route('work_orders.destroy', $workOrder->wo_number) }}"
-                                                    onsubmit="return confirm('Hapus work order ini? Riwayat yang sudah menggunakan stok tidak dapat dihapus.')">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="font-medium text-red-700 hover:underline">Hapus</button>
-                                                </form>
-                                            </div>
-                                        @else
-                                            <span class="block text-right text-xs text-gray-500">Terkunci setelah selesai</span>
-                                        @endif
+                                        <div class="flex justify-end gap-3">
+                                            @if ($workOrder->wo_status_approval === 'rejected')
+                                                @can('work-orders.update')
+                                                    @php($rejectedItems = $rejectedWorkOrderItems->get($workOrder->wo_number, collect())->values())
+                                                    <button type="button" data-work-order-resubmit
+                                                        data-action="{{ route('work_orders.update', $workOrder->wo_number) }}"
+                                                        data-wo-number="{{ $workOrder->wo_number }}"
+                                                        data-request-number="{{ $workOrder->request_number }}"
+                                                        data-request-label="{{ $workOrder->request_number }} Â· {{ $workOrder->plat_kendaraan }}"
+                                                        data-date="{{ \Illuminate\Support\Carbon::parse($workOrder->created_at)->format('Y-m-d') }}"
+                                                        data-items="{{ base64_encode(json_encode($rejectedItems)) }}"
+                                                        class="font-medium text-amber-700 hover:underline">Edit &amp; ajukan ulang</button>
+                                                @endcan
+                                            @endif
+                                            @if ($workOrder->status === 'in_progress' && $workOrder->wo_status_approval === 'approved')
+                                                @can('work-orders.update')
+                                                    <button type="button" data-work-order-edit data-action="{{ route('work_orders.update', $workOrder->wo_number) }}"
+                                                        data-wo-number="{{ $workOrder->wo_number }}" data-request-label="{{ $workOrder->request_number }} · {{ $workOrder->plat_kendaraan }}"
+                                                        data-status="{{ $workOrder->status }}" class="font-medium text-teal-700 hover:underline">Selesaikan</button>
+                                                @endcan
+                                            @endif
+                                            @if ($workOrder->status !== 'completed')
+                                                @can('work-orders.delete')
+                                                    <form method="POST" action="{{ route('work_orders.destroy', $workOrder->wo_number) }}" onsubmit="return confirm('Hapus work order ini?')">
+                                                        @csrf @method('DELETE')
+                                                        <button type="submit" class="font-medium text-red-700 hover:underline">Hapus</button>
+                                                    </form>
+                                                @endcan
+                                            @endif
+                                        </div>
                                     </td>
                                 </tr>
                             @empty
-                                <tr>
-                                    <td colspan="6" class="px-5 py-10 text-center text-gray-500">Belum ada work order.</td>
-                                </tr>
+                                <tr><td colspan="7" class="px-5 py-10 text-center text-gray-500">Belum ada work order.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -129,192 +129,326 @@
         </div>
     </section>
 
-    <dialog id="work-order-modal" aria-labelledby="work-order-modal-title"
-        data-modal-backdrop="static" data-bs-backdrop="static" data-bs-keyboard="false"
-        data-auto-open="{{ $autoOpenModal ? 'true' : 'false' }}"
-        class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-xl border border-gray-200 bg-white p-0 shadow-xl backdrop:bg-gray-900/50">
+    <dialog id="work-order-modal" aria-labelledby="work-order-modal-title" data-auto-open="{{ $autoOpenModal ? 'true' : 'false' }}"
+        class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto rounded-xl border border-gray-200 bg-white p-0 shadow-xl backdrop:bg-gray-900/50">
         <div class="flex items-start justify-between border-b border-gray-200 p-6">
             <div>
-                <h2 id="work-order-modal-title" data-work-order-modal-title class="text-xl font-semibold text-gray-900">
-                    {{ $editMode ? 'Edit Work Order' : 'Buat Work Order' }}
-                </h2>
-                <p class="mt-1 text-sm text-gray-500">Pilih pengajuan servis yang telah disetujui dan mekanik pelaksana.</p>
+                <h2 id="work-order-modal-title" class="text-xl font-semibold text-gray-900">{{ $editMode ? 'Selesaikan Work Order' : 'Buat Work Order' }}</h2>
+                <p class="mt-1 text-sm text-gray-500">Data kendaraan dan pengajuan akan terisi otomatis dari catatan servis.</p>
             </div>
-            <button type="button" data-work-order-close aria-label="Tutup"
-                class="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900">
-                &times;
-            </button>
+            <button type="button" data-work-order-close aria-label="Tutup" class="rounded-lg p-2 text-gray-500 hover:bg-gray-100">&times;</button>
         </div>
 
-        <form id="work-order-form" method="POST"
-            action="{{ $editMode ? route('work_orders.update', $editWorkOrder->wo_number) : route('work_orders.store') }}"
-            data-store-action="{{ route('work_orders.store') }}"
+        <form id="work-order-form" method="POST" enctype="multipart/form-data" action="{{ $editMode ? route('work_orders.update', $editWorkOrder->wo_number) : route('work_orders.store') }}"
+            data-store-action="{{ route('work_orders.store') }}" data-details-url="{{ route('work_orders.service-request-details', ['serviceRequest' => '__REQUEST__']) }}"
             class="space-y-5 p-6">
             @csrf
-            @if ($editMode)
-                @method('PUT')
-            @endif
+            @if ($editMode) @method('PUT') @endif
             <input type="hidden" name="work_order_form" value="1">
             <input type="hidden" name="editing_wo_number" value="{{ old('editing_wo_number', $editWorkOrder->wo_number ?? '') }}">
+            <input type="hidden" name="resubmit" value="{{ old('resubmit', '0') }}" data-resubmit-flag>
+            <input type="hidden" name="request_number" value="{{ old('request_number', $editWorkOrder->request_number ?? '') }}" data-resubmit-request disabled>
 
             @if ($autoOpenModal)
-                <div role="alert" data-validation-errors class="rounded-lg bg-red-50 p-4 text-sm text-red-800">
-                    <ul class="list-inside list-disc">
-                        @foreach ($errors->all() as $message)
-                            <li>{{ $message }}</li>
-                        @endforeach
-                    </ul>
-                </div>
+                <div role="alert" data-validation-errors class="rounded-lg bg-red-50 p-4 text-sm text-red-800"><ul class="list-inside list-disc">@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
             @endif
 
-            <div>
-                <label for="work-order-request" class="mb-2 block text-sm font-medium text-gray-900">Pengajuan servis</label>
-                <select id="work-order-request" name="request_number" required
-                    @disabled($editMode)
-                    class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900">
-                    <option value="">Pilih pengajuan servis</option>
-                    @if ($editMode)
-                        <option value="{{ $editWorkOrder->request_number }}" data-current-request
-                            @selected(old('request_number', $editWorkOrder->request_number) === $editWorkOrder->request_number)>
-                            {{ $editWorkOrder->request_number }}
-                        </option>
-                    @else
-                        @foreach ($validRequests as $serviceRequest)
-                            <option value="{{ $serviceRequest->request_number }}"
-                                @selected(old('request_number') === $serviceRequest->request_number)>
-                                {{ $serviceRequest->request_number }} · {{ $serviceRequest->plat_kendaraan }} · {{ $serviceRequest->complaint }}
-                            </option>
+            <div data-create-fields @class(['hidden' => $editMode])>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="work-order-request" class="mb-2 block text-sm font-medium text-gray-900">Nomor pengajuan</label>
+                        <select id="work-order-request" name="request_number" @if (! $editMode) required @endif @disabled($editMode)
+                            class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900">
+                            <option value="">Pilih pengajuan servis</option>
+                            @foreach ($validRequests as $serviceRequest)
+                                <option value="{{ $serviceRequest->request_number }}" @selected(old('request_number') === $serviceRequest->request_number)>
+                                    {{ $serviceRequest->request_number }} · {{ $serviceRequest->plat_kendaraan }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="tanggal-pengajuan" class="mb-2 block text-sm font-medium text-gray-900">Tanggal pengajuan</label>
+                        <input id="tanggal-pengajuan" name="tanggal_pengajuan" type="date" required value="{{ old('tanggal_pengajuan', now()->format('Y-m-d')) }}"
+                            class="block w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-900">
+                    </div>
+                </div>
+
+                <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                    <div><label class="mb-2 block text-sm font-medium text-gray-900" for="auto-plate">Plat kendaraan</label><input id="auto-plate" readonly class="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm" placeholder="Terisi otomatis"></div>
+                    <div><label class="mb-2 block text-sm font-medium text-gray-900" for="auto-body">Nomor body / merek</label><input id="auto-body" readonly class="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm" placeholder="Terisi otomatis"></div>
+                    <div><label class="mb-2 block text-sm font-medium text-gray-900" for="auto-driver">Driver</label><input id="auto-driver" readonly class="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm" placeholder="Terisi otomatis"></div>
+                    <div><label class="mb-2 block text-sm font-medium text-gray-900" for="auto-km">KM terakhir</label><input id="auto-km" readonly class="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm" placeholder="Terisi otomatis"></div>
+                    <div class="sm:col-span-2"><label class="mb-2 block text-sm font-medium text-gray-900" for="auto-complaint">Keluhan</label><textarea id="auto-complaint" rows="3" readonly class="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm" placeholder="Terisi otomatis"></textarea></div>
+                </div>
+
+                <div class="mt-5">
+                    <div class="mb-2 flex items-center justify-between">
+                        <h3 class="text-sm font-semibold text-gray-900">Suku cadang</h3>
+                        <button type="button" data-add-item @disabled($itemCatalog->isEmpty()) class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50">Tambah item</button>
+                    </div>
+                    <div data-items-container class="space-y-3">
+                        @foreach ($oldItems as $rowIndex => $oldItem)
+                            @php($selectedCatalogItem = $itemCatalog->firstWhere('code_item', $oldItem['code_item'] ?? ''))
+                            <div data-item-row class="grid gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-[1fr_1fr_120px_auto]">
+                                <select name="items[{{ $rowIndex }}][code_item]" data-item-code required class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                                    <option value="">Pilih suku cadang</option>
+                                    @foreach ($itemCatalog as $item)
+                                        <option value="{{ $item->code_item }}" data-serialized="{{ (int) $item->is_serialized }}" @selected(($oldItem['code_item'] ?? '') === $item->code_item)>{{ $item->code_item }} — {{ $item->nama_item }}</option>
+                                    @endforeach
+                                </select>
+                                <select name="items[{{ $rowIndex }}][serial_number]" data-item-serial @if(! $selectedCatalogItem?->is_serialized) hidden @endif class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                                    <option value="">Pilih nomor seri</option>
+                                    @foreach (($selectedCatalogItem->serials ?? []) as $serial)
+                                        <option value="{{ $serial }}" @selected(($oldItem['serial_number'] ?? '') === $serial)>{{ $serial }}</option>
+                                    @endforeach
+                                </select>
+                                <input name="items[{{ $rowIndex }}][quantity]" data-item-quantity type="number" min="1" value="{{ $oldItem['quantity'] ?? 1 }}" required class="rounded-lg border border-gray-300 px-3 py-2 text-sm" aria-label="Jumlah">
+                                <button type="button" data-remove-item class="rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50">Hapus</button>
+                            </div>
                         @endforeach
-                    @endif
+                    </div>
+                    @if ($itemCatalog->isEmpty())<p class="mt-2 text-sm text-amber-700">Belum ada data suku cadang.</p>@endif
+                </div>
+
+                <div class="mt-5">
+                    <label for="work-order-attachments" class="mb-2 block text-sm font-medium text-gray-900">Lampiran</label>
+                    <input id="work-order-attachments" name="attachments[]" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
+                        class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-teal-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-teal-700">
+                    <p class="mt-1 text-xs text-gray-500">Maksimal 10 file, 10 MB per file. Format: PDF, gambar, Word, atau Excel.</p>
+                </div>
+            </div>
+
+            <div data-edit-fields @class(['hidden' => ! $editMode])>
+                <p class="text-sm font-medium text-gray-700">Pengajuan servis</p>
+                <p data-edit-request class="mt-1 rounded-lg bg-gray-50 px-3 py-2.5 text-sm text-gray-700">{{ $editWorkOrder->request_number ?? '' }}</p>
+                <label for="work-order-status" class="mb-2 mt-4 block text-sm font-medium text-gray-900">Status kerja</label>
+                <select id="work-order-status" name="status" data-work-order-status @disabled(! $editMode) class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm">
+                    <option value="in_progress" @selected(old('status', $editWorkOrder->status ?? 'in_progress') === 'in_progress')>Dalam proses</option>
+                    <option value="completed" @selected(old('status', $editWorkOrder->status ?? '') === 'completed')>Selesai</option>
                 </select>
-                @if (! $editMode && $validRequests->isEmpty())
-                    <p class="mt-1 text-sm text-amber-700">Tidak ada pengajuan disetujui yang belum memiliki work order.</p>
-                @endif
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <label for="work-order-mechanic" class="mb-2 block text-sm font-medium text-gray-900">Mekanik</label>
-                    <select id="work-order-mechanic" name="mechanic_name" required
-                        class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900">
-                        <option value="">Pilih mekanik</option>
-                        @foreach ($mechanics as $mechanic)
-                            <option value="{{ $mechanic->id_mechanic }}"
-                                @selected((string) old('mechanic_name', $editWorkOrder->mechanic_name ?? '') === (string) $mechanic->id_mechanic)>
-                                {{ $mechanic->mechanic_name }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <label for="work-order-started-at" class="mb-2 block text-sm font-medium text-gray-900">Waktu mulai</label>
-                    <input id="work-order-started-at" name="started_at" type="datetime-local"
-                        value="{{ old('started_at', $editWorkOrder?->started_at ? \Illuminate\Support\Carbon::parse($editWorkOrder->started_at)->format('Y-m-d\TH:i') : '') }}"
-                        class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900">
-                </div>
-                <div>
-                    <label for="work-order-status" class="mb-2 block text-sm font-medium text-gray-900">Status</label>
-                    <select id="work-order-status" name="status" data-work-order-status
-                        @disabled(! $editMode)
-                        class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900">
-                        <option value="in_progress" @selected(old('status', $editWorkOrder->status ?? 'in_progress') === 'in_progress')>Dalam proses</option>
-                        <option value="completed" @selected(old('status', $editWorkOrder->status ?? '') === 'completed')>Selesai</option>
-                    </select>
-                    <p class="mt-1 text-xs text-gray-500">Saat diselesaikan, kebutuhan suku cadang pengajuan akan dipotong otomatis.</p>
-                </div>
             </div>
 
             <div class="flex flex-col-reverse gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end">
-                <button type="button" data-work-order-close
-                    class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                    Batal
-                </button>
-                <button type="submit"
-                    class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
-                    Simpan Work Order
-                </button>
+                <button type="button" data-work-order-close class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700">Batal</button>
+                <button type="submit" data-work-order-submit class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">{{ $editMode ? 'Selesaikan WO' : 'Kirim ke approval' }}</button>
             </div>
         </form>
     </dialog>
 
     <script>
-        const workOrderModal = document.getElementById('work-order-modal');
-        const workOrderForm = document.getElementById('work-order-form');
-        const requestSelect = document.getElementById('work-order-request');
-        const statusSelect = document.getElementById('work-order-status');
-        const title = document.querySelector('[data-work-order-modal-title]');
-        const editingNumber = workOrderForm.elements.editing_wo_number;
+        (() => {
+            const modal = document.getElementById('work-order-modal');
+            const form = document.getElementById('work-order-form');
+            const requestSelect = document.getElementById('work-order-request');
+            const createFields = document.querySelector('[data-create-fields]');
+            const editFields = document.querySelector('[data-edit-fields]');
+            const statusSelect = document.getElementById('work-order-status');
+            const title = document.getElementById('work-order-modal-title');
+            const submitButton = form.querySelector('[data-work-order-submit]');
+            const editingNumber = form.elements.editing_wo_number;
+            const resubmitFlag = form.querySelector('[data-resubmit-flag]');
+            const resubmitRequest = form.querySelector('[data-resubmit-request]');
+            const itemCatalog = @js($itemCatalogPayload);
+            const itemRowTemplate = document.querySelector('[data-item-row]')?.cloneNode(true);
+            let activeDetailsRequest;
 
-        const setWorkOrderMethod = (method) => {
-            let methodInput = workOrderForm.querySelector('input[name="_method"]');
+            const setPanelEnabled = (panel, enabled) => {
+                panel.querySelectorAll('input, select, textarea').forEach((control) => {
+                    control.disabled = !enabled;
+                });
+            };
 
-            if (method === null) {
-                methodInput?.remove();
-                return;
-            }
+            const fillRequestDetails = async () => {
+                const selectedRequest = requestSelect.value;
+                ['auto-plate', 'auto-body', 'auto-driver', 'auto-km', 'auto-complaint'].forEach((id) => document.getElementById(id).value = '');
+                if (activeDetailsRequest) activeDetailsRequest.abort();
+                if (!selectedRequest) return;
+                activeDetailsRequest = new AbortController();
+                try {
+                    const url = form.dataset.detailsUrl.replace('__REQUEST__', encodeURIComponent(selectedRequest));
+                    const response = await fetch(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, signal: activeDetailsRequest.signal });
+                    if (!response.ok) throw new Error('Gagal mengambil data catatan servis.');
+                    const data = await response.json();
+                    if (requestSelect.value !== selectedRequest) return;
+                    document.getElementById('auto-plate').value = data.plat_kendaraan || '';
+                    document.getElementById('auto-body').value = [data.nomor_body, data.merek_kendaraan].filter(Boolean).join(' · ');
+                    document.getElementById('auto-driver').value = data.driver_name || data.current_driver_name || 'Belum dicatat';
+                    document.getElementById('auto-km').value = data.last_km ? `${data.last_km} km` : 'Tidak dicatat';
+                    document.getElementById('auto-complaint').value = data.complaint || '';
+                } catch (error) {
+                    if (error.name !== 'AbortError') window.alert(error.message);
+                }
+            };
 
-            if (!methodInput) {
-                methodInput = document.createElement('input');
-                methodInput.type = 'hidden';
-                methodInput.name = '_method';
-                workOrderForm.append(methodInput);
-            }
+            const configureItemRow = (row) => {
+                const code = row.querySelector('[data-item-code]');
+                const serial = row.querySelector('[data-item-serial]');
+                const quantity = row.querySelector('[data-item-quantity]');
+                const previousSerial = serial.value;
+                const selected = code.selectedOptions[0];
+                const item = itemCatalog.find((entry) => entry.code === code.value);
+                const serialized = selected?.dataset.serialized === '1';
+                serial.replaceChildren(new Option('Pilih nomor seri', ''));
+                (item?.serials || []).forEach((number) => serial.add(new Option(number, number, false, number === previousSerial)));
+                serial.hidden = !serialized;
+                serial.required = serialized;
+                quantity.hidden = serialized;
+                quantity.required = !serialized;
+                if (serialized) quantity.value = '1';
+                if (!serialized) serial.value = '';
+            };
 
-            methodInput.value = method;
-        };
+            const attachItemRow = (row) => {
+                row.querySelector('[data-item-code]').addEventListener('change', () => configureItemRow(row));
+                row.querySelector('[data-remove-item]').addEventListener('click', () => {
+                    const rows = document.querySelectorAll('[data-item-row]');
+                    if (rows.length === 1) {
+                        row.querySelector('[data-item-code]').value = '';
+                        row.querySelector('[data-item-serial]').value = '';
+                        row.querySelector('[data-item-quantity]').value = '1';
+                        configureItemRow(row);
+                        return;
+                    }
+                    row.remove();
+                    reindexItemRows();
+                });
+                configureItemRow(row);
+            };
 
-        const prepareCreateWorkOrder = () => {
-            workOrderForm.reset();
-            workOrderForm.action = workOrderForm.dataset.storeAction;
-            setWorkOrderMethod(null);
-            editingNumber.value = '';
-            requestSelect.disabled = false;
-            requestSelect.querySelectorAll('[data-current-request], [data-edit-request]').forEach((option) => option.remove());
-            requestSelect.value = '';
-            statusSelect.disabled = true;
-            statusSelect.value = 'in_progress';
-            title.textContent = 'Buat Work Order';
-            workOrderForm.querySelector('[data-validation-errors]')?.remove();
-        };
-
-        document.querySelector('[data-work-order-create]')?.addEventListener('click', () => {
-            prepareCreateWorkOrder();
-            workOrderModal.showModal();
-        });
-
-        document.querySelectorAll('[data-work-order-edit]').forEach((button) => {
-            button.addEventListener('click', () => {
-                prepareCreateWorkOrder();
-                workOrderForm.action = button.dataset.action;
-                setWorkOrderMethod('PUT');
-                editingNumber.value = button.dataset.woNumber;
-
-                const currentRequest = new Option(button.dataset.requestLabel, button.dataset.requestNumber, true, true);
-                currentRequest.dataset.editRequest = 'true';
-                requestSelect.add(currentRequest, requestSelect.options[1] || null);
-                requestSelect.value = button.dataset.requestNumber;
-                requestSelect.disabled = true;
-
-                workOrderForm.elements.mechanic_name.value = button.dataset.mechanic;
-                workOrderForm.elements.started_at.value = button.dataset.startedAt;
-                statusSelect.disabled = false;
-                statusSelect.value = button.dataset.status;
-                title.textContent = `Edit Work Order ${button.dataset.woNumber}`;
-                workOrderModal.showModal();
+            const reindexItemRows = () => document.querySelectorAll('[data-item-row]').forEach((row, index) => {
+                row.querySelector('[data-item-code]').name = `items[${index}][code_item]`;
+                row.querySelector('[data-item-serial]').name = `items[${index}][serial_number]`;
+                row.querySelector('[data-item-quantity]').name = `items[${index}][quantity]`;
             });
-        });
 
-        document.querySelectorAll('[data-work-order-close]').forEach((button) => {
-            button.addEventListener('click', () => workOrderModal.close());
-        });
+            document.querySelectorAll('[data-item-row]').forEach(attachItemRow);
+            requestSelect.addEventListener('change', fillRequestDetails);
+            if (requestSelect.value) fillRequestDetails();
 
-        workOrderModal.addEventListener('cancel', (event) => event.preventDefault());
+            document.querySelector('[data-add-item]')?.addEventListener('click', () => {
+                const row = document.createElement('div');
+                row.className = 'grid gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-[1fr_1fr_120px_auto]';
+                row.dataset.itemRow = '';
+                const code = document.createElement('select');
+                code.dataset.itemCode = '';
+                code.required = true;
+                code.className = 'rounded-lg border border-gray-300 px-3 py-2 text-sm';
+                code.add(new Option('Pilih suku cadang', ''));
+                itemCatalog.forEach((item) => {
+                    const option = new Option(`${item.code} — ${item.name}`, item.code);
+                    option.dataset.serialized = item.serialized ? '1' : '0';
+                    code.add(option);
+                });
+                const serial = document.createElement('select');
+                serial.dataset.itemSerial = '';
+                serial.className = 'rounded-lg border border-gray-300 px-3 py-2 text-sm';
+                serial.hidden = true;
+                serial.add(new Option('Pilih nomor seri', ''));
+                const quantity = document.createElement('input');
+                quantity.dataset.itemQuantity = '';
+                quantity.type = 'number'; quantity.min = '1'; quantity.value = '1'; quantity.required = true;
+                quantity.className = 'rounded-lg border border-gray-300 px-3 py-2 text-sm'; quantity.setAttribute('aria-label', 'Jumlah');
+                const remove = document.createElement('button');
+                remove.type = 'button'; remove.dataset.removeItem = ''; remove.textContent = 'Hapus';
+                remove.className = 'rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50';
+                row.append(code, serial, quantity, remove);
+                document.querySelector('[data-items-container]').append(row);
+                attachItemRow(row);
+                reindexItemRows();
+            });
 
-        if (workOrderModal.dataset.autoOpen === 'true') {
-            workOrderModal.showModal();
-        }
+            const setMethod = (method) => {
+                let methodInput = form.querySelector('input[name="_method"]');
+                if (!method) { methodInput?.remove(); return; }
+                if (!methodInput) {
+                    methodInput = document.createElement('input');
+                    methodInput.type = 'hidden'; methodInput.name = '_method'; form.append(methodInput);
+                }
+                methodInput.value = method;
+            };
+
+            document.querySelector('[data-work-order-create]')?.addEventListener('click', () => {
+                form.reset(); form.action = form.dataset.storeAction; setMethod(null); editingNumber.value = '';
+                resubmitFlag.value = '0'; resubmitRequest.disabled = true; requestSelect.disabled = false;
+                createFields.classList.remove('hidden'); editFields.classList.add('hidden');
+                setPanelEnabled(createFields, true); setPanelEnabled(editFields, false);
+                title.textContent = 'Buat Work Order'; submitButton.textContent = 'Kirim ke approval';
+                const rows = [...document.querySelectorAll('[data-item-row]')];
+                rows.slice(1).forEach((row) => row.remove());
+                const firstRow = document.querySelector('[data-item-row]');
+                if (firstRow) {
+                    firstRow.querySelector('[data-item-code]').value = '';
+                    firstRow.querySelector('[data-item-serial]').value = '';
+                    firstRow.querySelector('[data-item-quantity]').value = '1';
+                    configureItemRow(firstRow);
+                }
+                reindexItemRows();
+                fillRequestDetails();
+                document.querySelector('[data-validation-errors]')?.remove();
+                modal.showModal();
+            });
+
+            document.querySelectorAll('[data-work-order-resubmit]').forEach((button) => button.addEventListener('click', () => {
+                form.reset(); setMethod('PUT'); form.action = button.dataset.action;
+                editingNumber.value = button.dataset.woNumber; resubmitFlag.value = '1';
+                createFields.classList.remove('hidden'); editFields.classList.add('hidden');
+                setPanelEnabled(createFields, true); setPanelEnabled(editFields, false);
+                requestSelect.disabled = true; requestSelect.value = button.dataset.requestNumber;
+                resubmitRequest.value = button.dataset.requestNumber; resubmitRequest.disabled = false;
+                document.getElementById('tanggal-pengajuan').value = button.dataset.date;
+                editFields.querySelector('[data-edit-request]').textContent = button.dataset.requestLabel;
+
+                const lines = JSON.parse(atob(button.dataset.items));
+                const container = document.querySelector('[data-items-container]');
+                container.replaceChildren();
+                (lines.length ? lines : [{}]).forEach((line) => {
+                    const row = itemRowTemplate.cloneNode(true);
+                    const code = row.querySelector('[data-item-code]');
+                    const serial = row.querySelector('[data-item-serial]');
+                    const quantity = row.querySelector('[data-item-quantity]');
+                    code.value = line.code_item || '';
+                    serial.value = '';
+                    quantity.value = line.quantity || 1;
+                    attachItemRow(row);
+                    serial.value = line.serial_number || '';
+                    quantity.value = line.quantity || 1;
+                    container.append(row);
+                });
+                reindexItemRows();
+                fillRequestDetails();
+                title.textContent = `Edit Work Order ${button.dataset.woNumber}`;
+                submitButton.textContent = 'Ajukan ulang ke approval';
+                document.querySelector('[data-validation-errors]')?.remove();
+                modal.showModal();
+            }));
+
+            document.querySelectorAll('[data-work-order-edit]').forEach((button) => button.addEventListener('click', () => {
+                form.reset(); setMethod('PUT'); form.action = button.dataset.action; editingNumber.value = button.dataset.woNumber;
+                resubmitFlag.value = '0'; resubmitRequest.disabled = true; requestSelect.disabled = true;
+                createFields.classList.add('hidden'); editFields.classList.remove('hidden');
+                setPanelEnabled(createFields, false); setPanelEnabled(editFields, true);
+                statusSelect.value = 'completed';
+                editFields.querySelector('[data-edit-request]').textContent = button.dataset.requestLabel;
+                title.textContent = `Selesaikan ${button.dataset.woNumber}`; submitButton.textContent = 'Selesaikan WO'; modal.showModal();
+            }));
+
+            document.querySelectorAll('[data-work-order-close]').forEach((button) => button.addEventListener('click', () => modal.close()));
+            modal.addEventListener('cancel', (event) => event.preventDefault());
+            if (modal.dataset.autoOpen === 'true') {
+                createFields.classList.toggle('hidden', @json($editMode));
+                editFields.classList.toggle('hidden', ! @json($editMode));
+                setPanelEnabled(createFields, ! @json($editMode));
+                setPanelEnabled(editFields, @json($editMode));
+                requestSelect.disabled = @json($editMode || $resubmitMode);
+                resubmitRequest.disabled = ! @json($resubmitMode);
+                submitButton.textContent = @json($editMode ? 'Selesaikan WO' : ($resubmitMode ? 'Ajukan ulang ke approval' : 'Kirim ke approval'));
+                modal.showModal();
+            } else {
+                setPanelEnabled(createFields, true);
+                setPanelEnabled(editFields, false);
+                resubmitRequest.disabled = true;
+            }
+        })();
     </script>
 @endsection

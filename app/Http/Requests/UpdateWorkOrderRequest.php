@@ -9,7 +9,7 @@ class UpdateWorkOrderRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->canAccessRole('admin') ?? false;
+        return $this->user()?->can('work-orders.update') ?? false;
     }
 
     public function rules(): array

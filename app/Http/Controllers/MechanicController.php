@@ -13,15 +13,17 @@ class MechanicController extends Controller
 {
     public function create(Request $request): View
     {
+        abort_unless($request->user()->can('mechanics.create'), 403);
         return $this->index($request);
     }
 
     public function index(Request $request): View
     {
+        abort_unless($request->user()->can('mechanics.view'), 403);
         $search = trim((string) $request->query('search', ''));
 
         $mechanics = DB::table('mechanics')
-            ->select('id_mechanic', 'mechanic_name', 'mechanic_nik', 'created_at')
+            ->select('id_mechanic', 'mechanic_name', 'mechanic_nik')
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query->where('mechanic_name', 'like', "%{$search}%")
@@ -37,6 +39,7 @@ class MechanicController extends Controller
 
     public function edit(Request $request, int $mechanic): View
     {
+        abort_unless($request->user()->can('mechanics.update'), 403);
         abort_unless(DB::table('mechanics')->where('id_mechanic', $mechanic)->exists(), 404);
 
         return $this->index($request);
@@ -44,6 +47,7 @@ class MechanicController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        abort_unless($request->user()->can('mechanics.create'), 403);
         $validated = $request->validate([
             'mechanic_name' => ['required', 'string', 'max:255', 'unique:mechanics,mechanic_name'],
             'mechanic_nik' => ['nullable', 'string', 'digits:16', 'unique:mechanics,mechanic_nik'],
@@ -52,8 +56,6 @@ class MechanicController extends Controller
         DB::transaction(function () use ($validated): void {
             DB::table('mechanics')->insert([
                 ...$validated,
-                'created_at' => now(),
-                'updated_at' => now(),
             ]);
         });
 
@@ -62,6 +64,7 @@ class MechanicController extends Controller
 
     public function update(Request $request, int $mechanic): RedirectResponse
     {
+        abort_unless($request->user()->can('mechanics.update'), 403);
         $validated = $request->validate([
             'mechanic_name' => [
                 'required',
@@ -86,7 +89,6 @@ class MechanicController extends Controller
 
             DB::table('mechanics')->where('id_mechanic', $mechanic)->update([
                 ...$validated,
-                'updated_at' => now(),
             ]);
         });
 
@@ -95,6 +97,7 @@ class MechanicController extends Controller
 
     public function destroy(int $mechanic): RedirectResponse
     {
+        abort_unless(auth()->user()->can('mechanics.delete'), 403);
         $deleted = DB::transaction(function () use ($mechanic): bool {
             $current = DB::table('mechanics')
                 ->where('id_mechanic', $mechanic)

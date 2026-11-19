@@ -13,46 +13,68 @@ class ItemController extends Controller
 {
     public function index(Request $request): View
     {
+        abort_unless($request->user()->can('items.view'), 403);
         $search = trim((string) $request->query('search', ''));
 
         $items = DB::table('items')
+            ->leftJoinSub(
+                DB::table('item_units')
+                    ->select('code_item')
+                    ->selectRaw('COUNT(*) as stock')
+                    ->selectRaw("SUM(CASE WHEN status = 'reserved' THEN 1 ELSE 0 END) as reserved_stock")
+                    ->selectRaw("SUM(CASE WHEN status = 'available' THEN 1 ELSE 0 END) as available_stock")
+                    ->groupBy('code_item'),
+                'unit_totals',
+                'unit_totals.code_item',
+                '=',
+                'items.code_item',
+            )
             ->select(
-                'code_item',
-                'nama_item',
-                'kategori_item',
-                'satuan_item',
-                'is_serialized',
-                'stock',
-                'reserved_stock',
+                'items.code_item',
+                'items.nama_item',
+                'items.kategori_item',
+                'items.satuan_item',
+                'items.is_serialized',
+                DB::raw('COALESCE(unit_totals.stock, 0) as stock'),
+                DB::raw('COALESCE(unit_totals.reserved_stock, 0) as reserved_stock'),
+                DB::raw('COALESCE(unit_totals.available_stock, 0) as available_stock'),
             )
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
-                    $query->where('code_item', 'like', "%{$search}%")
-                        ->orWhere('nama_item', 'like', "%{$search}%")
-                        ->orWhere('kategori_item', 'like', "%{$search}%")
-                        ->orWhere('satuan_item', 'like', "%{$search}%");
+                    $query->where('items.code_item', 'like', "%{$search}%")
+                        ->orWhere('items.nama_item', 'like', "%{$search}%")
+                        ->orWhere('items.kategori_item', 'like', "%{$search}%")
+                        ->orWhere('items.satuan_item', 'like', "%{$search}%");
                 });
             })
-            ->orderBy('nama_item')
+            ->orderBy('items.nama_item')
             ->paginate(10)
             ->withQueryString();
 
-        $summary = DB::table('items')
-            ->selectRaw('COUNT(*) as item_count, COALESCE(SUM(stock), 0) as total_stock')
-            ->selectRaw('SUM(CASE WHEN stock <= reserved_stock THEN 1 ELSE 0 END) as unavailable_count')
-            ->first();
+        $summary = (object) [
+            'item_count' => DB::table('items')->count(),
+            'total_stock' => DB::table('item_units')->count(),
+            'unavailable_count' => DB::table('item_units')->where('status', '!=', 'available')->count(),
+        ];
 
-        return view('stock.items.index', compact('items', 'summary', 'search'));
+        $unitsByItem = DB::table('item_units')
+            ->whereIn('code_item', $items->getCollection()->pluck('code_item'))
+            ->orderBy('serial_number')
+            ->get(['code_item', 'serial_number', 'tahun_produksi', 'status'])
+            ->groupBy('code_item');
+
+        return view('stock.items.index', compact('items', 'summary', 'search', 'unitsByItem'));
     }
 
     public function store(Request $request): RedirectResponse
     {
+        abort_unless($request->user()->can('items.create'), 403);
         $serials = $this->normalizeSerialInput($request);
         $validated = $request->validateWithBag('item', [
             'code_item' => ['required', 'string', 'max:20', 'unique:items,code_item'],
             'nama_item' => ['required', 'string', 'max:255'],
             'kategori_item' => ['required', 'string', 'max:255'],
-            'satuan_item' => ['required', 'string', 'max:50'],
+            'satuan_item' => ['required', 'string', 'max:20'],
             'is_serialized' => ['nullable', 'boolean'],
             'serials' => ['nullable', 'array', 'max:100', 'prohibited_unless:is_serialized,1'],
             'serials.*.serial_number' => ['required', 'string', 'max:30', 'distinct', 'unique:item_units,serial_number'],
@@ -66,10 +88,6 @@ class ItemController extends Controller
                 'kategori_item' => $validated['kategori_item'],
                 'satuan_item' => $validated['satuan_item'],
                 'is_serialized' => $request->boolean('is_serialized'),
-                'stock' => 0,
-                'reserved_stock' => 0,
-                'created_at' => now(),
-                'updated_at' => now(),
             ]);
 
             if ($serials !== []) {
@@ -77,11 +95,14 @@ class ItemController extends Controller
             }
         });
 
+        session()->forget('_old_input');
+
         return redirect()->route('items.index')->with('success', 'Suku cadang berhasil ditambahkan.');
     }
 
     public function storeUnits(Request $request, string $item): RedirectResponse
     {
+        abort_unless($request->user()->can('items.update'), 403);
         $serials = $this->normalizeSerialInput($request);
         $request->validateWithBag('item', [
             'serials' => ['required', 'array', 'min:1', 'max:100'],
@@ -99,12 +120,6 @@ class ItemController extends Controller
                 ])->errorBag('item');
             }
 
-            if ((int) $existingItem->stock + count($serials) > 2147483647) {
-                throw ValidationException::withMessages([
-                    'serials' => 'Jumlah stok melebihi kapasitas kolom stok.',
-                ])->errorBag('item');
-            }
-
             $this->receiveSerials($item, $serials);
         });
 
@@ -113,6 +128,7 @@ class ItemController extends Controller
 
     public function edit(string $item): View
     {
+        abort_unless(auth()->user()->can('items.update'), 403);
         $item = DB::table('items')->where('code_item', $item)->first();
 
         abort_if($item === null, 404);
@@ -127,33 +143,36 @@ class ItemController extends Controller
 
     public function update(Request $request, string $item): RedirectResponse
     {
+        abort_unless($request->user()->can('items.update'), 403);
         $existingItem = DB::table('items')->where('code_item', $item)->first([
             'code_item',
             'is_serialized',
-            'stock',
-            'reserved_stock',
         ]);
         abort_if($existingItem === null, 404);
 
+        $serials = $this->normalizeSerialInput($request);
         $validated = $request->validateWithBag('item', [
             'nama_item' => ['required', 'string', 'max:255'],
             'kategori_item' => ['required', 'string', 'max:255'],
-            'satuan_item' => ['required', 'string', 'max:50'],
+            'satuan_item' => ['required', 'string', 'max:20'],
             'is_serialized' => ['nullable', 'boolean'],
+            'serials' => ['nullable', 'array', 'max:100', 'prohibited_unless:is_serialized,1'],
+            'serials.*.serial_number' => ['required', 'string', 'max:30', 'distinct', 'unique:item_units,serial_number'],
+            'serials.*.tahun_produksi' => ['required', 'integer', 'min:1900', 'max:'.(now()->year + 1)],
         ]);
 
-        $updated = DB::transaction(function () use ($item, $validated, $request): bool {
+        $updated = DB::transaction(function () use ($item, $validated, $request, $serials): bool {
             $current = DB::table('items')
                 ->where('code_item', $item)
                 ->lockForUpdate()
-                ->first(['code_item', 'is_serialized', 'stock', 'reserved_stock']);
+                ->first(['code_item', 'is_serialized']);
             abort_if($current === null, 404);
 
             $hasUnits = Schema::hasTable('item_units')
                 && DB::table('item_units')->where('code_item', $item)->exists();
             $serializationChanged = (bool) $current->is_serialized !== $request->boolean('is_serialized');
 
-            if ($serializationChanged && ($hasUnits || (int) $current->stock > 0 || (int) $current->reserved_stock > 0)) {
+            if ($serializationChanged && $hasUnits) {
                 return false;
             }
 
@@ -162,8 +181,11 @@ class ItemController extends Controller
                 'kategori_item' => $validated['kategori_item'],
                 'satuan_item' => $validated['satuan_item'],
                 'is_serialized' => $request->boolean('is_serialized'),
-                'updated_at' => now(),
             ]);
+
+            if ($serials !== []) {
+                $this->receiveSerials($item, $serials);
+            }
 
             return true;
         });
@@ -174,24 +196,27 @@ class ItemController extends Controller
             ], 'item');
         }
 
+        session()->forget('_old_input');
+
         return redirect()->route('items.index')->with('success', 'Suku cadang berhasil diperbarui.');
     }
 
     public function destroy(string $item): RedirectResponse
     {
+        abort_unless(auth()->user()->can('items.delete'), 403);
         $result = DB::transaction(function () use ($item): string {
             $existingItem = DB::table('items')
                 ->where('code_item', $item)
                 ->lockForUpdate()
-                ->first(['code_item', 'stock', 'reserved_stock']);
+                ->first(['code_item']);
             abort_if($existingItem === null, 404);
 
-            if ((int) $existingItem->stock > 0 || (int) $existingItem->reserved_stock > 0) {
+            if (DB::table('item_units')->where('code_item', $item)->exists()) {
                 return 'has-stock';
             }
 
             $referenceQueries = [];
-            foreach (['item_units' => 'code_item', 'stock_movements' => 'code_item', 'service_request_items' => 'item_code'] as $table => $column) {
+            foreach (['stock_movements' => 'code_item', 'service_request_items' => 'item_code'] as $table => $column) {
                 if (Schema::hasTable($table)) {
                     $referenceQueries[] = DB::table($table)->selectRaw('1')->where($column, $item);
                 }
@@ -228,6 +253,7 @@ class ItemController extends Controller
 
     private function normalizeSerialInput(Request $request): array
     {
+        $hasSerialInput = $request->exists('serials');
         $serials = $request->input('serials', []);
 
         if (! is_array($serials)) {
@@ -246,41 +272,24 @@ class ItemController extends Controller
                 || filled($serial['tahun_produksi'] ?? null);
         }));
 
-        $request->merge(['serials' => $serials]);
+        if ($hasSerialInput) {
+            $request->merge(['serials' => $serials]);
+        }
 
         return $serials;
     }
 
     private function receiveSerials(string $codeItem, array $serials): void
     {
-        $now = now();
         $units = array_map(static fn (array $serial): array => [
             'serial_number' => trim($serial['serial_number']),
             'code_item' => $codeItem,
             'tahun_produksi' => $serial['tahun_produksi'],
             'status' => 'available',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ], $serials);
-        $movements = array_map(static fn (array $serial): array => [
-            'wo_number' => null,
-            'code_item' => $codeItem,
-            'serial_number' => trim($serial['serial_number']),
-            'tipe' => 'in',
-            'qty' => 1,
-            'created_at' => $now,
         ], $serials);
 
         if ($units !== []) {
             DB::table('item_units')->insert($units);
-            DB::table('stock_movements')->insert($movements);
-        }
-
-        if ($units !== []) {
-            DB::table('items')->where('code_item', $codeItem)->update([
-                'stock' => DB::raw('stock + '.count($units)),
-                'updated_at' => $now,
-            ]);
         }
     }
 }

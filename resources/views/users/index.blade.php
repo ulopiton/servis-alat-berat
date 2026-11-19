@@ -8,7 +8,7 @@
             <div class="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
                     <h1 class="text-2xl font-semibold text-gray-900">Manajemen User</h1>
-                    <p class="mt-1 text-sm text-gray-500">Kelola akun dan role pengguna aplikasi.</p>
+                <p class="mt-1 text-sm text-gray-500">Kelola akun, role, dan hak akses pengguna aplikasi.</p>
                 </div>
                 <button type="button" data-modal-open="create-user-modal"
                     class="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
@@ -57,15 +57,18 @@
                                 <tr class="border-b border-gray-100">
                                     <td class="px-6 py-4">{{ $loop->iteration }}</td>
                                     <td class="px-6 py-4 font-medium text-gray-900">{{ $user->username }}</td>
-                                    <td class="px-6 py-4">{{ $user->role === 'it_support' ? 'IT Support' : ucfirst($user->role) }}</td>
+                                    <td class="px-6 py-4">{{ $user->roles->pluck('name')->map(fn ($role) => ucfirst(str_replace('_', ' ', $role)))->join(', ') ?: 'Belum ada role' }}</td>
                                     <td class="px-6 py-4">
                                         {{ $user->created_at ? \Illuminate\Support\Carbon::parse($user->created_at)->format('d M Y H:i') : '-' }}
                                     </td>
                                     <td class="px-6 py-4">
                                         <div class="flex justify-end gap-3">
+                                            @can('users.update')
                                             <button type="button" data-modal-open="edit-user-modal-{{ $user->id_user }}"
                                                 class="font-medium text-teal-700 hover:underline">Edit
                                             </button>
+                                            @endcan
+                                            @can('users.delete')
                                             <form method="POST" action="{{ route('users.destroy', $user->id_user) }}"
                                                 onsubmit="return confirm('Hapus user ini?')">
                                                 @csrf
@@ -73,6 +76,7 @@
                                                 <button type="submit"
                                                     class="font-medium text-red-700 hover:underline">Hapus</button>
                                             </form>
+                                            @endcan
                                         </div>
                                     </td>
                                 </tr>
@@ -117,6 +121,7 @@
                     'inModal' => true,
                     'modalId' => 'create-user-modal',
                     'user' => null,
+                    'roles' => $roles,
                 ])
             </form>
         </dialog>
@@ -140,7 +145,7 @@
                     </button>
                 </div>
                 <form method="POST" action="{{ route('users.update', $user->id_user) }}" class="space-y-5 p-6"
-                    data-original-username="{{ $user->username }}" data-original-role="{{ $user->role }}">
+                    data-original-username="{{ $user->username }}" data-original-role="{{ $user->roles->first()->name ?? '' }}">
                     @csrf
                     @method('PUT')
                     <input type="hidden" name="editing_user_id" value="{{ $user->id_user }}">
@@ -151,6 +156,7 @@
                         'modalId' => $editModalId,
                         'useOldInput' => $isEditError,
                         'user' => $user,
+                        'roles' => $roles,
                     ])
                 </form>
             </dialog>

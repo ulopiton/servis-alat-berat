@@ -13,7 +13,7 @@
             <form method="POST" action="{{ route('users.store') }}"
                 class="space-y-5 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                 @csrf
-                @include('users._form', ['submitLabel' => 'Simpan user'])
+                @include('users._form', ['submitLabel' => 'Simpan user', 'roles' => $roles])
             </form>
         </div>
     </section>

@@ -14,7 +14,7 @@
                 class="space-y-5 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                 @csrf
                 @method('PUT')
-                @include('users._form', ['submitLabel' => 'Simpan perubahan'])
+                @include('users._form', ['submitLabel' => 'Simpan perubahan', 'roles' => $roles])
             </form>
         </div>
     </section>

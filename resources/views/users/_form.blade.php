@@ -45,9 +45,9 @@
     <select id="{{ $formIdPrefix }}-role" name="role" required
         class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
         <option value="">Pilih role</option>
-        <option value="admin" @selected(($useOldInput ? old('role', $user->role ?? '') : $user->role ?? '') === 'admin')>Admin</option>
-        <option value="accounting" @selected(($useOldInput ? old('role', $user->role ?? '') : $user->role ?? '') === 'accounting')>Accounting</option>
-        <option value="it_support" @selected(($useOldInput ? old('role', $user->role ?? '') : $user->role ?? '') === 'it_support')>IT Support</option>
+        @foreach ($roles as $role)
+            <option value="{{ $role->name }}" @selected(($useOldInput ? old('role', $user->roles->first()->name ?? '') : $user->roles->first()->name ?? '') === $role->name)>{{ ucfirst(str_replace('_', ' ', $role->name)) }}</option>
+        @endforeach
     </select>
     @if ($useOldInput)
         @error('role')
