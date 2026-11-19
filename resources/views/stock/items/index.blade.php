@@ -43,8 +43,8 @@
                                 <td class="px-4 py-4">{{ $item->kategori_item }}</td><td class="px-4 py-4">{{ number_format($item->available_stock) }} / {{ number_format($item->stock) }}</td><td class="px-4 py-4">{{ $item->satuan_item }}</td>
                                 <td class="px-4 py-4">{{ $item->is_serialized ? 'Nomor seri' : 'Umum' }}</td>
                                 <td class="px-4 py-4"><div class="flex justify-end gap-3">
-                                    @can('items.update')<button type="button" data-modal-open="item-edit-{{ $loop->index }}" class="font-medium text-teal-700 hover:underline">Edit</button>@endcan
-                                    @can('items.delete')<form method="POST" action="{{ route('items.destroy', $item->code_item) }}" onsubmit="return confirm('Hapus suku cadang ini?')">@csrf @method('DELETE')<button class="font-medium text-red-700 hover:underline">Hapus</button></form>@endcan
+                                    @can('items.update')<button type="button" data-modal-open="item-edit-{{ $loop->index }}" class="btn-edit"><x-icon name="edit" class="h-4 w-4" /> Edit</button>@endcan
+                                    @can('items.delete')<form method="POST" action="{{ route('items.destroy', $item->code_item) }}" onsubmit="return confirm('Hapus suku cadang ini?')">@csrf @method('DELETE')<button type="submit" class="btn-hapus"><x-icon name="hapus" class="h-4 w-4" /> Hapus</button></form>@endcan
                                 </div></td>
                             </tr>
                         @empty

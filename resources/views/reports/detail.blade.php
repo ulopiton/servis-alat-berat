@@ -24,7 +24,7 @@
                     @foreach ($details as $label => $value)
                         <div class="border-b border-gray-100 px-5 py-4 sm:even:border-l">
                             <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ $label }}</dt>
-                            <dd class="mt-1 whitespace-pre-line break-words text-sm text-gray-900">{{ $value ?: '—' }}</dd>
+                            <dd class="mt-1 whitespace-pre-line wrap-break-word text-sm text-gray-900">{{ $value ?: '—' }}</dd>
                         </div>
                     @endforeach
                 </dl>
@@ -73,7 +73,7 @@
                                     @foreach ($rows as $row)
                                         <tr>
                                             @foreach ($row as $value)
-                                                <td class="max-w-sm whitespace-pre-line break-words px-4 py-3">{{ $value ?: '—' }}</td>
+                                                <td class="max-w-sm whitespace-pre-line wrap-break-word px-4 py-3">{{ $value ?: '—' }}</td>
                                             @endforeach
                                         </tr>
                                     @endforeach

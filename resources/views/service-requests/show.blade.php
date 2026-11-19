@@ -1,13 +1,13 @@
 @extends('layouts.master')
 
-@section('title', 'Detail Catatan Servis')
+@section('title', 'Detail Pengajuan Servis')
 
 @section('content')
 <section class="flex-1 bg-gray-100 p-4 sm:p-5">
     <div class="mx-auto max-w-4xl px-4 lg:px-12">
-        <a href="{{ route('pengajuan') }}" class="text-sm font-medium text-teal-700 hover:underline">← Daftar catatan servis</a>
+        <a href="{{ route('pengajuan') }}" class="text-sm font-medium text-teal-700 hover:underline">← Daftar pengajuan servis</a>
         <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <div><h1 class="text-2xl font-semibold text-gray-900">{{ $serviceRequest->request_number }}</h1><p class="mt-1 text-sm text-gray-500">Dicatat oleh {{ $serviceRequest->creator_name ?? 'Pengguna' }} · {{ \Illuminate\Support\Carbon::parse($serviceRequest->created_at)->format('d M Y H:i') }}</p></div>
+            <div><h1 class="text-2xl font-semibold text-gray-900">{{ $serviceRequest->request_number }}</h1><p class="mt-1 text-sm text-gray-500">Dicatat oleh {{ $serviceRequest->creator_name ?? 'Pengguna' }} · {{ \Illuminate\Support\Carbon::parse($serviceRequest->created_at)->format('d M Y') }}</p></div>
             <span class="rounded-md px-2.5 py-1 text-xs font-medium {{ $serviceRequest->servis_status === 'selesai' ? 'bg-teal-50 text-teal-700' : 'bg-amber-50 text-amber-700' }}">{{ ucfirst($serviceRequest->servis_status) }}</span>
         </div>
         @if (session('success'))<div role="status" class="mt-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}</div>@endif
@@ -19,16 +19,33 @@
                 <div><dt class="text-xs text-gray-500">Nomor body</dt><dd class="mt-1 font-medium text-gray-900">{{ $serviceRequest->nomor_body }}</dd></div>
                 <div><dt class="text-xs text-gray-500">Driver</dt><dd class="mt-1 font-medium text-gray-900">{{ $serviceRequest->driver_name ?: $serviceRequest->current_driver_name ?: 'Tidak dicatat' }}</dd></div>
                 <div><dt class="text-xs text-gray-500">KM terakhir</dt><dd class="mt-1 font-medium text-gray-900">{{ $serviceRequest->last_km !== null ? number_format($serviceRequest->last_km).' km' : 'Tidak dicatat' }}</dd></div>
+                <div>
+                    <dt class="text-xs text-gray-500">Pengajuan sebelumnya</dt>
+                    <dd class="mt-1 font-medium text-gray-900">
+                        @if ($serviceRequest->parent_request_number)
+                            <a class="text-teal-700 hover:underline" href="{{ route('pengajuan.show', $serviceRequest->parent_request_number) }}">{{ $serviceRequest->parent_request_number }}</a>
+                        @else
+                            Tidak ada
+                        @endif
+                    </dd>
+                </div>
                 <div class="sm:col-span-2"><dt class="text-xs text-gray-500">Keluhan</dt><dd class="mt-1 whitespace-pre-line text-gray-900">{{ $serviceRequest->complaint }}</dd></div>
             </dl>
             <div class="mt-6 flex justify-end gap-3">
                 @if ($canEdit)<a href="{{ route('pengajuan.edit', $serviceRequest->request_number) }}" class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700">Edit</a>@endif
+                @if ($serviceRequest->servis_status === 'selesai' && auth()->user()->can('service-requests.create'))
+                    <a href="{{ route('pengajuan.create', ['parent_request_number' => $serviceRequest->request_number]) }}" class="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800">Buat pengajuan lanjutan</a>
+                @endif
                 @if ($canDelete)
                     <form method="POST" action="{{ route('pengajuan.destroy', $serviceRequest->request_number) }}" onsubmit="return confirm('Hapus catatan servis ini?')">@csrf @method('DELETE')<button class="rounded-lg border border-red-200 px-4 py-2.5 text-sm font-medium text-red-700">Hapus</button></form>
                 @endif
             </div>
         </section>
-        <p class="mt-4 text-sm text-gray-500">Catatan ini langsung tersedia untuk dibuatkan work order; persetujuan Accounting tidak diperlukan.</p>
+        @if ($serviceRequest->servis_status === 'selesai')
+            <p class="mt-4 rounded-lg bg-gray-100 p-3 text-sm text-gray-600">Pengajuan selesai dikunci sebagai histori. Untuk pekerjaan lanjutan, buat pengajuan baru dari tombol di atas. Work order dari pengajuan baru akan mengikuti alur approval yang berlaku.</p>
+        @else
+            <p class="mt-4 text-sm text-gray-500">Catatan ini tersedia untuk dibuatkan work order; work order tetap mengikuti alur approval yang berlaku.</p>
+        @endif
     </div>
 </section>
 @endsection

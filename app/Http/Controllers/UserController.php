@@ -203,6 +203,9 @@ class UserController extends Controller
             'permissions.*' => ['string', Rule::exists('permissions', 'name')->where('guard_name', 'web')],
         ]);
         $permissions = $validated['permissions'] ?? [];
+        if ($role !== 'super_admin') {
+            $permissions = array_values(array_filter($permissions, static fn (string $permission): bool => $permission !== 'roles.manage'));
+        }
         $roleModel->syncPermissions($permissions);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 

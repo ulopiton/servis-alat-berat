@@ -14,8 +14,14 @@ return new class extends Migration {
             $table->id('id_wo_item');
             $table->string('wo_number', 20);
             $table->string('code_item', 20);
-            $table->string('serial_number', 30);
+            $table->string('serial_number', 30)->nullable();
             $table->integer('quantity');
+
+            $table->index('wo_number', 'work_order_items_wo_number_index');
+            $table->unique(
+                ['wo_number', 'code_item', 'serial_number'],
+                'unique_wo_item_serial',
+            );
 
             $table->foreign('wo_number', 'fk_wo_item')
                 ->references('wo_number')
@@ -28,11 +34,6 @@ return new class extends Migration {
                 ->on('items')
                 ->onUpdate('no action')
                 ->onDelete('no action');
-            $table->unique(
-                ['wo_number', 'code_item'],
-                'unique_wo_item'
-            );
-
             $table->foreign('serial_number', 'fk_serial_wo')
                 ->references('serial_number')
                 ->on('item_units')

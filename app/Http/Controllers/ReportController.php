@@ -7,6 +7,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\Mime\MimeTypes;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
@@ -29,7 +30,7 @@ class ReportController extends Controller
 
         [$title, $description, $searchPlaceholder, $columns, $query] = match ($report) {
             'stock-movements' => [
-                'Laporan Pergerakan Stok',
+                'Laporan Pergerakan Suku cadang',
                 'Riwayat penggunaan suku cadang pada WO yang selesai dan pengembaliannya.',
                 'Kode, nama item, serial, atau work order',
                 ['Tanggal', 'Jenis', 'Kode item', 'Nama item', 'Nomor serial', 'Jumlah', 'Work order'],
@@ -48,7 +49,7 @@ class ReportController extends Controller
                         'Kode item' => $row->code_item,
                         'Nama item' => $row->nama_item,
                         'Nomor serial' => $row->serial_number ?: '—',
-                        'Jumlah' => number_format($row->quantity),
+                        'Jumlah' => number_format($row->quantity).' '.($row->satuan_item ?: 'unit'),
                         'Work order' => $row->wo_number ?: '—',
                     ]),
             ],
@@ -209,7 +210,7 @@ class ReportController extends Controller
                 'Nama item' => $movement->nama_item,
                 'Kategori' => $movement->kategori_item,
                 'Nomor serial' => $movement->serial_number ?: 'Tanpa nomor serial',
-                'Jumlah' => number_format($movement->quantity).' '.$movement->satuan_item,
+                'Jumlah' => number_format($movement->quantity).' '.($movement->satuan_item ?: 'unit'),
             ];
         } elseif ($report === 'service-requests') {
             $serviceRequest = DB::table('service_requests as sr')
@@ -360,7 +361,8 @@ class ReportController extends Controller
         abort_unless($disk->exists($record->file_path), 404);
 
         $filename = basename($record->file_path);
-        $mimeType = $disk->mimeType($record->file_path) ?: 'application/octet-stream';
+        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        $mimeType = MimeTypes::getDefault()->getMimeTypes($extension)[0] ?? 'application/octet-stream';
         if ($request->boolean('download')) {
             return response()->streamDownload(function () use ($disk, $record): void {
                 $stream = $disk->readStream($record->file_path);
@@ -489,6 +491,7 @@ class ReportController extends Controller
                 'movement.wo_number',
                 'movement.movement_source',
                 'item.nama_item',
+                'item.satuan_item',
             );
     }
 
@@ -566,7 +569,7 @@ class ReportController extends Controller
                     $row->code_item,
                     $row->nama_item,
                     $row->serial_number,
-                    $row->quantity,
+                    number_format($row->quantity).' '.($row->satuan_item ?: 'unit'),
                     $row->wo_number,
                 ])->all(),
             ];

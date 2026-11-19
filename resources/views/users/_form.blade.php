@@ -1,6 +1,7 @@
 @php
     $formIdPrefix = $formIdPrefix ?? '';
     $useOldInput = $useOldInput ?? true;
+    $currentRole = $user?->roles?->first()?->name ?? '';
 @endphp
 
 <div>
@@ -46,7 +47,7 @@
         class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
         <option value="">Pilih role</option>
         @foreach ($roles as $role)
-            <option value="{{ $role->name }}" @selected(($useOldInput ? old('role', $user->roles->first()->name ?? '') : $user->roles->first()->name ?? '') === $role->name)>{{ ucfirst(str_replace('_', ' ', $role->name)) }}</option>
+            <option value="{{ $role->name }}" @selected(($useOldInput ? old('role', $currentRole) : $currentRole) === $role->name)>{{ ucfirst(str_replace('_', ' ', $role->name)) }}</option>
         @endforeach
     </select>
     @if ($useOldInput)

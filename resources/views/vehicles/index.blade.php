@@ -55,7 +55,9 @@
                                 <th scope="col" class="px-6 py-3">Nomor body</th>
                                 <th scope="col" class="px-6 py-3">Merek</th>
                                 <th scope="col" class="px-6 py-3">Driver</th>
-                                <th scope="col" class="px-6 py-3 text-right">Aksi</th>
+                                @if (auth()->user()->can('vehicles.update') || auth()->user()->can('vehicles.delete'))
+                                    <th scope="col" class="px-6 py-3 text-right">Aksi</th>
+                                @endif
                             </tr>
                         </thead>
                         <tbody>
@@ -66,30 +68,36 @@
                                     <td class="px-6 py-4">{{ $vehicle->nomor_body }}</td>
                                     <td class="px-6 py-4">{{ $vehicle->merek_kendaraan }}</td>
                                     <td class="px-6 py-4">{{ $vehicle->nama_driver }}</td>
-                                    <td class="px-6 py-4">
-                                        <div class="flex justify-end gap-3">
-                                            <button type="button"
-                                                data-modal-open="edit-vehicle-modal-{{ $vehicle->id_vehicle }}"
-                                                class="btn-edit">
-                                                <x-icon name="edit" class="w-4 h-4" />
-                                                Edit
-                                            </button>
-                                            <form method="POST"
-                                                action="{{ route('vehicles.destroy', $vehicle->id_vehicle) }}"
-                                                onsubmit="return confirm('Hapus kendaraan ini?')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn-hapus">
-                                                    <x-icon name="hapus" class="w-4 h-4" />
-                                                    Hapus
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </td>
+                                    @if (auth()->user()->can('vehicles.update') || auth()->user()->can('vehicles.delete'))
+                                        <td class="px-6 py-4">
+                                            <div class="flex justify-end gap-3">
+                                                @can('vehicles.update')
+                                                    <button type="button"
+                                                        data-modal-open="edit-vehicle-modal-{{ $vehicle->id_vehicle }}"
+                                                        class="btn-edit">
+                                                        <x-icon name="edit" class="w-4 h-4" />
+                                                        Edit
+                                                    </button>
+                                                @endcan
+                                                @can('vehicles.delete')
+                                                    <form method="POST"
+                                                        action="{{ route('vehicles.destroy', $vehicle->id_vehicle) }}"
+                                                        onsubmit="return confirm('Hapus kendaraan ini?')">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" class="btn-hapus">
+                                                            <x-icon name="hapus" class="w-4 h-4" />
+                                                            Hapus
+                                                        </button>
+                                                    </form>
+                                                @endcan
+                                            </div>
+                                        </td>
+                                    @endif
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="px-6 py-10 text-center text-gray-500">
+                                    <td colspan="{{ auth()->user()->can('vehicles.update') || auth()->user()->can('vehicles.delete') ? 6 : 5 }}" class="px-6 py-10 text-center text-gray-500">
                                         Belum ada kendaraan yang cocok.
                                     </td>
                                 </tr>

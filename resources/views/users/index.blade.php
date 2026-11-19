@@ -65,7 +65,7 @@
                                         <div class="flex justify-end gap-3">
                                             @can('users.update')
                                             <button type="button" data-modal-open="edit-user-modal-{{ $user->id_user }}"
-                                                class="font-medium text-teal-700 hover:underline">Edit
+                                                class="btn-edit"><x-icon name="edit" class="h-4 w-4" /> Edit
                                             </button>
                                             @endcan
                                             @can('users.delete')
@@ -73,8 +73,7 @@
                                                 onsubmit="return confirm('Hapus user ini?')">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit"
-                                                    class="font-medium text-red-700 hover:underline">Hapus</button>
+                                                <button type="submit" class="btn-hapus"><x-icon name="hapus" class="h-4 w-4" /> Hapus</button>
                                             </form>
                                             @endcan
                                         </div>
@@ -145,7 +144,7 @@
                     </button>
                 </div>
                 <form method="POST" action="{{ route('users.update', $user->id_user) }}" class="space-y-5 p-6"
-                    data-original-username="{{ $user->username }}" data-original-role="{{ $user->roles->first()->name ?? '' }}">
+                    data-original-username="{{ $user->username }}" data-original-role="{{ $user->roles->first()?->name ?? '' }}">
                     @csrf
                     @method('PUT')
                     <input type="hidden" name="editing_user_id" value="{{ $user->id_user }}">

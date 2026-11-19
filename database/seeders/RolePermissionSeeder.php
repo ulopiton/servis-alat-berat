@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use App\Models\User;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -10,7 +11,9 @@ use Spatie\Permission\PermissionRegistrar;
 class RolePermissionSeeder extends Seeder
 {
     private const MATRIX = [
-        'service-requests' => ['view', 'create', 'update', 'submit', 'delete', 'approve'],
+        'dashboard' => ['view'],
+        'service-requests' => ['view', 'create', 'update', 'submit', 'delete'],
+        'approvals' => ['view', 'approve'],
         'work-orders' => ['view', 'create', 'update', 'delete'],
         'items' => ['view', 'create', 'update', 'delete'],
         'stock-movements' => ['view', 'create', 'update', 'delete'],
@@ -32,9 +35,21 @@ class RolePermissionSeeder extends Seeder
         $superAdmin = Role::findOrCreate('super_admin', 'web');
         $admin->syncPermissions($permissions->reject(fn (Permission $permission) => $permission->name === 'roles.manage'));
         $accounting->syncPermissions($permissions->filter(fn (Permission $permission) => in_array($permission->name, [
-            'service-requests.view', 'service-requests.approve', 'work-orders.view', 'items.view', 'stock-movements.view', 'drivers.view', 'reports.view', 'reports.export', 'users.view',
+            'dashboard.view', 'service-requests.view', 'approvals.view', 'approvals.approve', 'work-orders.view', 'items.view', 'stock-movements.view', 'drivers.view', 'reports.view', 'reports.export', 'users.view',
         ], true)));
         $superAdmin->syncPermissions($permissions);
+
+        foreach (User::query()->get() as $user) {
+            if (! $user->hasAnyRole(['admin', 'accounting', 'super_admin'])) {
+                $user->syncRoles([
+                    match ($user->role) {
+                        'accounting' => 'accounting',
+                        'admin' => 'admin',
+                        default => 'super_admin',
+                    },
+                ]);
+            }
+        }
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }

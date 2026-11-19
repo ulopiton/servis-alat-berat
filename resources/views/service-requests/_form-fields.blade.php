@@ -3,10 +3,17 @@
     @csrf
     @if ($serviceRequest)
         @method('PUT')
+    @elseif ($parentRequest)
+        <input type="hidden" name="parent_request_number" value="{{ old('parent_request_number', $parentRequest->request_number) }}">
     @endif
     <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
-        <h2 class="text-base font-semibold text-gray-900">Informasi work order</h2>
+        <h2 class="text-base font-semibold text-gray-900">Informasi pengajuan servis</h2>
         <p class="mt-1 text-sm text-gray-500">Catat data dari kertas pengajuan yang diserahkan mekanik.</p>
+        @if (! $serviceRequest && $parentRequest)
+            <div class="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+                Pengajuan lanjutan dari <span class="font-semibold">{{ $parentRequest->request_number }}</span>. Pengajuan sebelumnya tetap tersimpan sebagai histori.
+            </div>
+        @endif
         <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
                 <label for="id_vehicle" class="mb-2 block text-sm font-medium text-gray-900">Plat kendaraan / nomor body</label>
@@ -14,7 +21,7 @@
                     class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900">
                     <option value="">Pilih kendaraan</option>
                     @foreach ($vehicles as $vehicle)
-                        <option value="{{ $vehicle->id_vehicle }}" @selected((string) old('id_vehicle', $serviceRequest->id_vehicle ?? '') === (string) $vehicle->id_vehicle)>
+                        <option value="{{ $vehicle->id_vehicle }}" @selected((string) old('id_vehicle', $serviceRequest->id_vehicle ?? ($parentRequest->id_vehicle ?? '')) === (string) $vehicle->id_vehicle)>
                             {{ $vehicle->plat_kendaraan }} · {{ $vehicle->nomor_body }} · Driver: {{ $vehicle->nama_driver ?: 'belum ditetapkan' }}
                         </option>
                     @endforeach
@@ -50,8 +57,13 @@
         </div>
     </section>
     <div class="flex justify-end gap-3">
-        <a href="{{ $serviceRequest ? route('pengajuan.show', $serviceRequest->request_number) : route('pengajuan') }}"
-            class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700">Batal</a>
+        @if ($insideModal ?? false)
+            <button type="button" data-modal-hide="service-request-modal"
+                class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700">Batal</button>
+        @else
+            <a href="{{ $serviceRequest ? route('pengajuan.show', $serviceRequest->request_number) : route('pengajuan') }}"
+                class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700">Batal</a>
+        @endif
         <button type="submit" class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">Simpan catatan servis</button>
     </div>
 </form>

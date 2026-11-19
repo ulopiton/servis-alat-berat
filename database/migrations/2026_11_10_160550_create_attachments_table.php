@@ -4,8 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     /**
      * Run the migrations.
      */
@@ -18,10 +17,10 @@ return new class extends Migration
 
             // Foreign Key ke service_requests
             $table->foreign('wo_number', 'fk_attachment_wo')
-                  ->references('wo_number')
-                  ->on('work_orders')
-                  ->onUpdate('no action')
-                  ->onDelete('no action');
+                ->references('wo_number')
+                ->on('work_orders')
+                ->onUpdate('no action')
+                ->onDelete('no action');
         });
     }
 

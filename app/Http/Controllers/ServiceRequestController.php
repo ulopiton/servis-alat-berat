@@ -42,12 +42,29 @@ class ServiceRequestController extends Controller
             ->selectRaw("SUM(CASE WHEN servis_status = 'selesai' THEN 1 ELSE 0 END) as selesai")
             ->first();
 
-        return view('service-requests.index', compact('requests', 'counts', 'search', 'status'));
+        $parentRequest = null;
+        $parentNumber = $request->query('parent_request_number', old('parent_request_number'));
+        if ($parentNumber) {
+            $parentRequest = $this->findRequest((string) $parentNumber);
+            abort_unless($parentRequest->servis_status === 'selesai', 409, 'Pengajuan lanjutan hanya dapat merujuk pengajuan yang sudah selesai.');
+        }
+        $vehicles = $this->vehicles();
+
+        return view('service-requests.index', compact('requests', 'counts', 'search', 'status', 'vehicles', 'parentRequest'));
     }
 
-    public function create(): View
+    public function create(Request $request): RedirectResponse
     {
-        return view('service-requests.form', ['serviceRequest' => null, 'vehicles' => $this->vehicles()]);
+        $parentNumber = $request->query('parent_request_number');
+        if ($parentNumber) {
+            $parentRequest = $this->findRequest((string) $parentNumber);
+            abort_unless($parentRequest->servis_status === 'selesai', 409, 'Pengajuan lanjutan hanya dapat merujuk pengajuan yang sudah selesai.');
+        }
+
+        return redirect()->route('pengajuan', array_filter([
+            'create' => 1,
+            'parent_request_number' => $parentNumber,
+        ], static fn ($value) => $value !== null));
     }
 
     public function vehicleDetails(int $vehicle)
@@ -64,13 +81,14 @@ class ServiceRequestController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $this->validateRequest($request);
+        $validated = $this->validateRequest($request, creating: true);
         $requestNumber = $this->newRequestNumber();
         $userId = (int) $request->user()->id_user;
         $now = now();
 
         DB::table('service_requests')->insert([
             'request_number' => $requestNumber,
+            'parent_request_number' => $validated['parent_request_number'] ?? null,
             'id_vehicle' => $validated['id_vehicle'],
             'driver_name' => $this->driverForVehicle((int) $validated['id_vehicle']),
             'complaint' => $validated['complaint'],
@@ -104,7 +122,11 @@ class ServiceRequestController extends Controller
         $serviceRequest = $this->findRequest($serviceRequest);
         $this->assertEditable($serviceRequest);
 
-        return view('service-requests.form', ['serviceRequest' => $serviceRequest, 'vehicles' => $this->vehicles()]);
+        return view('service-requests.form', [
+            'serviceRequest' => $serviceRequest,
+            'parentRequest' => null,
+            'vehicles' => $this->vehicles(),
+        ]);
     }
 
     public function update(Request $request, string $serviceRequest): RedirectResponse
@@ -136,13 +158,22 @@ class ServiceRequestController extends Controller
         return redirect()->route('pengajuan')->with('success', 'Catatan servis berhasil dihapus.');
     }
 
-    private function validateRequest(Request $request): array
+    private function validateRequest(Request $request, bool $creating = false): array
     {
-        return $request->validate([
+        $rules = [
             'id_vehicle' => ['required', 'integer', Rule::exists('vehicles', 'id_vehicle')],
             'last_km' => ['nullable', 'integer', 'min:0', 'max:4294967295'],
             'complaint' => ['required', 'string', 'max:5000'],
-        ]);
+        ];
+        if ($creating) {
+            $rules['parent_request_number'] = [
+                'nullable', 'string', 'max:20',
+                Rule::exists('service_requests', 'request_number')
+                    ->where(fn ($query) => $query->where('servis_status', 'selesai')),
+            ];
+        }
+
+        return $request->validate($rules);
     }
 
     private function findRequest(string $requestNumber): object

@@ -4,15 +4,15 @@
 
 @section('content')
     @php
-        $maxMovement = max(1, max(array_merge($stockIn, $stockOut)));
+        $maxMovement = max(1, max(array_merge($stockOut, $returns)));
         $maxRequests = max($requestTrend ?: [0]);
         $periodNames = ['day' => 'Per hari', 'week' => 'Per minggu', 'month' => 'Per bulan'];
         $approvalNames = [
             'all' => 'Semua status',
             'draft' => 'Draft',
-            'diajukan' => 'Menunggu persetujuan',
-            'diterima' => 'Diterima',
-            'ditolak' => 'Ditolak',
+            'submitted' => 'Menunggu persetujuan',
+            'approved' => 'Disetujui',
+            'rejected' => 'Ditolak',
         ];
     @endphp
 
@@ -41,7 +41,7 @@
                             class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
                     </div>
                     <div>
-                        <label for="approval" class="mb-1 block text-xs font-medium text-gray-600">Status persetujuan</label>
+                        <label for="approval" class="mb-1 block text-xs font-medium text-gray-600">Status approval work order</label>
                         <select id="approval" name="approval"
                             class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
                             @foreach ($approvalNames as $value => $label)
@@ -62,7 +62,7 @@
                 <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->first() }}</div>
             @endif
 
-            <p class="mb-3 text-sm text-gray-500">Total item dan stok menunjukkan kondisi saat ini. Data pergerakan dan pengajuan mengikuti filter di atas.</p>
+            <p class="mb-3 text-sm text-gray-500">Data unit berserial menunjukkan kondisi saat ini. Pergerakan, work order, dan pengajuan mengikuti periode terpilih; retur hanya catatan laporan dan tidak menambah stok.</p>
 
             <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <article class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -71,24 +71,24 @@
                     <p class="mt-1 text-xs text-gray-500">Jenis suku cadang terdaftar</p>
                 </article>
                 <article class="rounded-xl border border-teal-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-teal-700">Total stok</p>
-                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($inventory->total_stock) }}</p>
-                    <p class="mt-1 text-xs text-gray-500">Unit tercatat di seluruh item</p>
+                    <p class="text-sm font-medium text-teal-700">Unit berserial</p>
+                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($serializedUnits) }}</p>
+                    <p class="mt-1 text-xs text-gray-500">Unit dengan nomor seri yang tercatat</p>
                 </article>
                 <article class="rounded-xl border border-amber-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-amber-700">Low stok</p>
-                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($inventory->low_stock) }}</p>
-                    <p class="mt-1 text-xs text-gray-500">Item tanpa stok tersedia setelah reservasi</p>
+                    <p class="text-sm font-medium text-amber-700">Unit serial tersedia</p>
+                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($availableUnits) }}</p>
+                    <p class="mt-1 text-xs text-gray-500">Unit serial berstatus tersedia</p>
                 </article>
                 <article class="rounded-xl border border-teal-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-teal-700">Stok in</p>
-                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($stockInTotal) }}</p>
-                    <p class="mt-1 text-xs text-gray-500">Unit masuk dalam periode terpilih</p>
+                    <p class="text-sm font-medium text-blue-700">Retur tercatat</p>
+                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($returnTotal) }}</p>
+                    <p class="mt-1 text-xs text-gray-500">Catatan retur; tidak mengubah stok</p>
                 </article>
                 <article class="rounded-xl border border-orange-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-orange-700">Stok out</p>
+                    <p class="text-sm font-medium text-orange-700">Penggunaan WO</p>
                     <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($stockOutTotal) }}</p>
-                    <p class="mt-1 text-xs text-gray-500">Unit keluar dalam periode terpilih</p>
+                    <p class="mt-1 text-xs text-gray-500">Suku cadang pada WO selesai</p>
                 </article>
                 <article class="rounded-xl border border-blue-200 bg-white p-5 shadow-sm">
                     <p class="text-sm font-medium text-blue-700">Pengajuan servis</p>
@@ -96,19 +96,24 @@
                     <p class="mt-1 text-xs text-gray-500">Sesuai periode dan status yang dipilih</p>
                 </article>
                 <article class="rounded-xl border border-emerald-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-emerald-700">Pengajuan diterima</p>
-                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($acceptedRequests) }}</p>
-                    <p class="mt-1 text-xs text-gray-500">Disetujui Accounting</p>
+                    <p class="text-sm font-medium text-emerald-700">WO menunggu approval</p>
+                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($pendingApprovals) }}</p>
+                    <p class="mt-1 text-xs text-gray-500">Work order berstatus submitted</p>
                 </article>
                 <article class="rounded-xl border border-violet-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-violet-700">Servis diproses</p>
-                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($processingServices) }}</p>
-                    <p class="mt-1 text-xs text-gray-500">Pengajuan diterima dengan status proses</p>
+                    <p class="text-sm font-medium text-violet-700">WO disetujui</p>
+                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($approvedWorkOrders) }}</p>
+                    <p class="mt-1 text-xs text-gray-500">Work order berstatus approved</p>
                 </article>
                 <article class="rounded-xl border border-sky-200 bg-white p-5 shadow-sm">
                     <p class="text-sm font-medium text-sky-700">Servis selesai</p>
                     <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($completedServices) }}</p>
-                    <p class="mt-1 text-xs text-gray-500">Pengajuan diterima dengan status selesai</p>
+                    <p class="mt-1 text-xs text-gray-500">Status dari pengajuan servis</p>
+                </article>
+                <article class="rounded-xl border border-violet-200 bg-white p-5 shadow-sm">
+                    <p class="text-sm font-medium text-violet-700">Servis diproses</p>
+                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($processingServices) }}</p>
+                    <p class="mt-1 text-xs text-gray-500">Pengajuan servis berstatus proses</p>
                 </article>
             </div>
 
@@ -116,12 +121,12 @@
                 <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                            <h2 class="text-base font-semibold text-gray-900">Grafik stok in dan stok out</h2>
+                            <h2 class="text-base font-semibold text-gray-900">Penggunaan dan catatan retur</h2>
                             <p class="mt-1 text-sm text-gray-500">Jumlah unit per {{ $period === 'day' ? 'jam' : 'hari' }} · {{ $periodLabel }}</p>
                         </div>
                         <div class="flex gap-4 text-xs font-medium">
-                            <span class="flex items-center gap-2 text-teal-700"><i class="h-2.5 w-2.5 rounded-sm bg-teal-500"></i>Stok in</span>
-                            <span class="flex items-center gap-2 text-orange-700"><i class="h-2.5 w-2.5 rounded-sm bg-orange-500"></i>Stok out</span>
+                            <span class="flex items-center gap-2 text-orange-700"><i class="h-2.5 w-2.5 rounded-sm bg-orange-500"></i>Penggunaan WO</span>
+                            <span class="flex items-center gap-2 text-blue-700"><i class="h-2.5 w-2.5 rounded-sm bg-blue-500"></i>Retur tercatat</span>
                         </div>
                     </div>
                     <div class="mt-5 overflow-x-auto">
@@ -129,14 +134,14 @@
                             <div class="flex h-48 items-end gap-1 border-b border-l border-gray-200 px-2">
                                 @foreach ($labels as $index => $label)
                                     @php
-                                        $inHeight = $stockIn[$index] > 0 ? max(3, ($stockIn[$index] / $maxMovement) * 176) : 2;
                                         $outHeight = $stockOut[$index] > 0 ? max(3, ($stockOut[$index] / $maxMovement) * 176) : 2;
+                                        $returnHeight = $returns[$index] > 0 ? max(3, ($returns[$index] / $maxMovement) * 176) : 2;
                                         $showLabel = $period === 'day' ? ($index % 4 === 0) : ($period === 'week' || $index % 4 === 0 || $loop->last);
                                     @endphp
-                                    <div class="flex h-full min-w-0 flex-1 flex-col justify-end" title="{{ $label }}: in {{ number_format($stockIn[$index]) }}, out {{ number_format($stockOut[$index]) }}">
+                                    <div class="flex h-full min-w-0 flex-1 flex-col justify-end" title="{{ $label }}: penggunaan {{ number_format($stockOut[$index]) }}, retur tercatat {{ number_format($returns[$index]) }}">
                                         <div class="flex h-44 items-end justify-center gap-0.5">
-                                            <span class="w-1/2 max-w-3 rounded-t bg-teal-500" style="height: {{ $inHeight }}px"></span>
                                             <span class="w-1/2 max-w-3 rounded-t bg-orange-500" style="height: {{ $outHeight }}px"></span>
+                                            <span class="w-1/2 max-w-3 rounded-t bg-blue-500" style="height: {{ $returnHeight }}px"></span>
                                         </div>
                                         <span class="h-5 pt-1 text-center text-[10px] text-gray-500">{{ $showLabel ? $label : '' }}</span>
                                     </div>
@@ -144,7 +149,7 @@
                             </div>
                         </div>
                     </div>
-                    <p class="sr-only">Total stok masuk {{ number_format($stockInTotal) }} unit dan stok keluar {{ number_format($stockOutTotal) }} unit.</p>
+                    <p class="sr-only">Total penggunaan work order {{ number_format($stockOutTotal) }} unit dan catatan retur {{ number_format($returnTotal) }} unit.</p>
                 </section>
 
                 <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">

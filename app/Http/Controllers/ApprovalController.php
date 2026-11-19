@@ -12,7 +12,7 @@ class ApprovalController extends Controller
 {
     public function index(Request $request): View
     {
-        abort_unless($request->user()->can('service-requests.approve'), 403);
+        abort_unless($request->user()->can('approvals.view'), 403);
 
         $workOrders = DB::table('work_orders as wo')
             ->join('service_requests as sr', 'sr.request_number', '=', 'wo.request_number')
@@ -37,7 +37,7 @@ class ApprovalController extends Controller
 
     public function decide(Request $request, string $workOrder): RedirectResponse
     {
-        abort_unless($request->user()->can('service-requests.approve'), 403);
+        abort_unless($request->user()->can('approvals.approve'), 403);
         $validated = $request->validate([
             'approval_decision' => ['required', Rule::in(['approved', 'rejected'])],
             'alasan' => ['nullable', 'string', 'max:5000', 'required_if:approval_decision,rejected'],

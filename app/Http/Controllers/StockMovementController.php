@@ -81,6 +81,80 @@ class StockMovementController extends Controller
         return view('stock.movements.index', compact('movements', 'movementCounts', 'movementItems', 'workOrders'));
     }
 
+    public function returns(): View
+    {
+        abort_unless(auth()->user()->can('stock-movements.view'), 403);
+
+        $items = DB::table('items')->orderBy('nama_item')->get([
+            'code_item', 'nama_item', 'is_serialized', 'satuan_item',
+        ]);
+        $workOrders = DB::table('work_orders')
+            ->orderByDesc('wo_number')
+            ->get(['wo_number', 'request_number']);
+        $returns = DB::table('stock_movements as movement')
+            ->join('items', 'items.code_item', '=', 'movement.code_item')
+            ->leftJoin('work_orders', 'work_orders.wo_number', '=', 'movement.wo_number')
+            ->where('movement.quantity_status', 'returned')
+            ->select(
+                'movement.id_sm', 'movement.wo_number', 'movement.code_item', 'movement.serial_number',
+                'movement.quantity', 'movement.created_at', 'items.nama_item', 'items.satuan_item',
+                'work_orders.request_number',
+            )
+            ->orderByDesc('movement.created_at')
+            ->paginate(20);
+
+        return view('stock.movements.returns', compact('items', 'workOrders', 'returns'));
+    }
+
+    /** Record a return for reporting only; this does not change stock or item-unit status. */
+    public function storeReturn(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->can('stock-movements.create'), 403);
+
+        $validated = $request->validateWithBag('return', [
+            'wo_number' => ['required', 'string', 'max:20', Rule::exists('work_orders', 'wo_number')],
+            'code_item' => ['required', 'string', Rule::exists('items', 'code_item')],
+            'quantity' => ['required', 'integer', 'min:1', 'max:2147483647'],
+            'serial_number' => ['nullable', 'string', 'max:30', Rule::exists('item_units', 'serial_number')],
+        ]);
+
+        $item = DB::table('items')->where('code_item', $validated['code_item'])->first([
+            'code_item', 'is_serialized',
+        ]);
+        if ($item->is_serialized) {
+            if (empty($validated['serial_number']) || (int) $validated['quantity'] !== 1) {
+                throw ValidationException::withMessages([
+                    'serial_number' => 'Suku cadang berserial wajib mencantumkan nomor serial dan jumlahnya harus 1.',
+                ])->errorBag('return');
+            }
+
+            $serialMatchesItem = DB::table('item_units')
+                ->where('code_item', $validated['code_item'])
+                ->where('serial_number', $validated['serial_number'])
+                ->exists();
+            if (! $serialMatchesItem) {
+                throw ValidationException::withMessages([
+                    'serial_number' => 'Nomor serial tidak terdaftar untuk suku cadang yang dipilih.',
+                ])->errorBag('return');
+            }
+        } elseif (! empty($validated['serial_number'])) {
+            throw ValidationException::withMessages([
+                'serial_number' => 'Suku cadang tanpa nomor seri tidak perlu mengisi nomor serial.',
+            ])->errorBag('return');
+        }
+
+        DB::table('stock_movements')->insert([
+            'wo_number' => $validated['wo_number'],
+            'code_item' => $validated['code_item'],
+            'serial_number' => $validated['serial_number'] ?? null,
+            'quantity_status' => 'returned',
+            'quantity' => $validated['quantity'],
+            'created_at' => now(),
+        ]);
+
+        return redirect()->route('stock-returns.index')->with('success', 'Retur suku cadang berhasil dicatat ke laporan pergerakan. Stok tidak diubah.');
+    }
+
     public function edit(int $movement): View
     {
         abort_unless(auth()->user()->can('stock-movements.update'), 403);

@@ -15,7 +15,7 @@ class DashboardController extends Controller
         $filters = $request->validate([
             'period' => ['nullable', Rule::in(['day', 'week', 'month'])],
             'date' => ['nullable', 'date_format:Y-m-d'],
-            'approval' => ['nullable', Rule::in(['all', 'draft', 'diajukan', 'diterima', 'ditolak'])],
+            'approval' => ['nullable', Rule::in(['all', 'draft', 'submitted', 'approved', 'rejected'])],
         ]);
 
         $period = $filters['period'] ?? 'month';
@@ -24,32 +24,35 @@ class DashboardController extends Controller
 
         [$start, $end, $labels] = $this->periodRange($period, $selectedDate);
         $bucketCount = count($labels);
-        $stockIn = array_fill(0, $bucketCount, 0);
         $stockOut = array_fill(0, $bucketCount, 0);
+        $returns = array_fill(0, $bucketCount, 0);
         $requestTrend = array_fill(0, $bucketCount, 0);
 
         $stockRows = DB::table('stock_movements')
-            ->whereIn('tipe', ['in', 'out'])
+            ->whereIn('quantity_status', ['out', 'returned'])
             ->whereBetween('created_at', [$start, $end])
-            ->get(['created_at', 'tipe', 'qty']);
+            ->get(['created_at', 'quantity_status', 'quantity']);
 
         foreach ($stockRows as $row) {
             $bucket = $this->bucketIndex(Carbon::parse($row->created_at), $period, $start);
             if ($bucket !== null) {
-                if ($row->tipe === 'in') {
-                    $stockIn[$bucket] += (int) $row->qty;
+                if ($row->quantity_status === 'returned') {
+                    $returns[$bucket] += (int) $row->quantity;
                 } else {
-                    $stockOut[$bucket] += (int) $row->qty;
+                    $stockOut[$bucket] += (int) $row->quantity;
                 }
             }
         }
 
-        $serviceRequests = DB::table('service_requests')
-            ->whereBetween('created_at', [$start, $end])
-            ->when($approval !== 'all', fn ($query) => $query->where('servis_request_status', $approval))
-            ->get(['servis_request_status', 'servis_status', 'created_at']);
+        $serviceRequests = DB::table('service_requests as sr')
+            ->whereBetween('sr.created_at', [$start, $end])
+            ->when($approval !== 'all', fn ($query) => $query->whereExists(function ($query) use ($approval): void {
+                $query->selectRaw('1')->from('work_orders as wo')
+                    ->whereColumn('wo.request_number', 'sr.request_number')
+                    ->where('wo.wo_status_approval', $approval);
+            }))
+            ->get(['sr.servis_status', 'sr.created_at']);
 
-        $acceptedRequests = 0;
         $processingServices = 0;
         $completedServices = 0;
 
@@ -59,21 +62,23 @@ class DashboardController extends Controller
                 $requestTrend[$bucket]++;
             }
 
-            if ($serviceRequest->servis_request_status === 'diterima') {
-                $acceptedRequests++;
-
-                if ($serviceRequest->servis_status === 'proses') {
-                    $processingServices++;
-                } elseif ($serviceRequest->servis_status === 'selesai') {
-                    $completedServices++;
-                }
+            if ($serviceRequest->servis_status === 'proses') {
+                $processingServices++;
+            } elseif ($serviceRequest->servis_status === 'selesai') {
+                $completedServices++;
             }
         }
 
-        $inventory = DB::table('items')
-            ->selectRaw('COUNT(*) as total_items')
-            ->selectRaw('COALESCE(SUM(stock), 0) as total_stock')
-            ->selectRaw('COALESCE(SUM(CASE WHEN stock <= reserved_stock THEN 1 ELSE 0 END), 0) as low_stock')
+        $inventory = (object) [
+            'total_items' => DB::table('items')->count(),
+            'serialized_units' => DB::table('item_units')->count(),
+            'available_units' => DB::table('item_units')->where('status', 'available')->count(),
+        ];
+
+        $workOrderCounts = DB::table('work_orders')
+            ->whereBetween('created_at', [$start, $end])
+            ->selectRaw("SUM(CASE WHEN wo_status_approval = 'submitted' THEN 1 ELSE 0 END) as pending")
+            ->selectRaw("SUM(CASE WHEN wo_status_approval = 'approved' THEN 1 ELSE 0 END) as approved")
             ->first();
 
         $periodLabel = match ($period) {
@@ -83,8 +88,8 @@ class DashboardController extends Controller
         };
 
         $chartPoints = [
-            'stockIn' => $this->linePoints($stockIn),
             'stockOut' => $this->linePoints($stockOut),
+            'returns' => $this->linePoints($returns),
             'requests' => $this->linePoints($requestTrend),
         ];
 
@@ -96,13 +101,16 @@ class DashboardController extends Controller
             'labels' => $labels,
             'inventory' => $inventory,
             'requestCount' => $serviceRequests->count(),
-            'acceptedRequests' => $acceptedRequests,
             'processingServices' => $processingServices,
             'completedServices' => $completedServices,
-            'stockInTotal' => array_sum($stockIn),
+            'pendingApprovals' => (int) ($workOrderCounts->pending ?? 0),
+            'approvedWorkOrders' => (int) ($workOrderCounts->approved ?? 0),
+            'serializedUnits' => $inventory->serialized_units,
+            'availableUnits' => $inventory->available_units,
+            'returnTotal' => array_sum($returns),
             'stockOutTotal' => array_sum($stockOut),
-            'stockIn' => $stockIn,
             'stockOut' => $stockOut,
+            'returns' => $returns,
             'requestTrend' => $requestTrend,
             'chartPoints' => $chartPoints,
         ]);
