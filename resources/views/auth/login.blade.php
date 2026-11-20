@@ -57,9 +57,12 @@
                 </button>
             </form>
 
-            <p class="mt-6 text-center text-sm text-gray-500">
-                Belum ada akun? <a href="{{ route('setup') }}" class="font-medium text-teal-700 hover:underline">Buat admin pertama</a>
-            </p>
+            @if ($setupAvailable)
+                <p class="mt-6 text-center text-sm text-gray-500">
+                    Belum ada akun ?
+                    <a href="{{ route('setup') }}" class="font-medium text-teal-700 hover:underline">Buat Super Admin pertama</a>
+                </p>
+            @endif
         </div>
     </main>
 </body>

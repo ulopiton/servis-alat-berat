@@ -7,7 +7,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ServiceRequestController extends Controller
@@ -26,7 +25,7 @@ class ServiceRequestController extends Controller
             ->leftJoin('drivers as d', 'd.id_driver', '=', 'v.id_driver')
             ->when($status !== '', fn ($query) => $query->where('sr.servis_status', $status))
             ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
-                ->where('sr.request_number', 'like', "%{$search}%")
+                ->where('sr.request_number', 'like', "{$search}%")
                 ->orWhere('v.plat_kendaraan', 'like', "%{$search}%")
                 ->orWhere('v.nomor_body', 'like', "%{$search}%")
                 ->orWhere('sr.complaint', 'like', "%{$search}%")
@@ -37,9 +36,10 @@ class ServiceRequestController extends Controller
             ->orderByDesc('sr.created_at')->orderByDesc('sr.request_number')
             ->paginate(15)->withQueryString();
 
-        $counts = DB::table('service_requests')->selectRaw('COUNT(*) as total')
-            ->selectRaw("SUM(CASE WHEN servis_status = 'proses' THEN 1 ELSE 0 END) as proses")
-            ->selectRaw("SUM(CASE WHEN servis_status = 'selesai' THEN 1 ELSE 0 END) as selesai")
+        $counts = DB::table('service_requests')
+            ->selectRaw('COUNT(*) as total')
+            ->selectRaw("SUM(servis_status = 'proses') as proses")
+            ->selectRaw("SUM(servis_status = 'selesai') as selesai")
             ->first();
 
         $parentRequest = null;

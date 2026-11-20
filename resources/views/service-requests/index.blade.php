@@ -12,7 +12,7 @@
                         siap diproses menjadi work order.</p>
                 </div>
                 @if (auth()->user()->can('service-requests.create'))
-                    <button type="button" data-modal-target="service-request-modal" data-modal-toggle="service-request-modal"
+                    <button type="button" data-service-request-open
                         class="rounded-lg bg-teal-600 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-teal-700">+
                         Catat servis</button>
                 @endif
@@ -106,30 +106,40 @@
 
     @if (auth()->user()->can('service-requests.create'))
         @php($serviceRequestModalOpen = request()->boolean('create') || $errors->any())
-        <div id="service-request-modal" tabindex="-1" data-modal-backdrop="static"
-            aria-hidden="{{ $serviceRequestModalOpen ? 'false' : 'true' }}"
-            class="{{ $serviceRequestModalOpen ? 'flex' : 'hidden' }} fixed inset-0 z-50 items-center justify-center overflow-y-auto overflow-x-hidden bg-gray-900/50 p-4">
-            <div class="relative max-h-full w-full max-w-4xl">
-                <div
-                    class="relative max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-xl">
-                    <div class="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white p-5">
-                        <div>
-                            <h2 class="text-lg font-semibold text-gray-900">Pengajuan servis dari mekanik</h2>
-                            <p class="mt-1 text-sm text-gray-500">Data ini menjadi dasar pembuatan work order.</p>
-                        </div>
-                        <button type="button" data-modal-hide="service-request-modal"
-                            class="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-900" aria-label="Tutup">
-                            <span aria-hidden="true">&times;</span>
-                        </button>
-                    </div>
-                    <div class="p-5">
-                        @include('service-requests._form-fields', [
-                            'serviceRequest' => null,
-                            'insideModal' => true,
-                        ])
-                    </div>
+        <dialog id="service-request-modal" aria-labelledby="service-request-modal-title"
+            data-auto-open="{{ $serviceRequestModalOpen ? 'true' : 'false' }}"
+            class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-4xl overflow-y-auto rounded-xl border border-gray-200 bg-white p-0 shadow-xl backdrop:bg-gray-900/50">
+            <div class="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white p-5">
+                <div>
+                    <h2 id="service-request-modal-title" class="text-lg font-semibold text-gray-900">Pengajuan servis dari mekanik</h2>
+                    <p class="mt-1 text-sm text-gray-500">Data ini menjadi dasar pembuatan work order.</p>
                 </div>
+                <button type="button" data-service-request-close
+                    class="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-900" aria-label="Tutup">
+                    <span aria-hidden="true">&times;</span>
+                </button>
             </div>
-        </div>
+            <div class="p-5">
+                @include('service-requests._form-fields', [
+                    'serviceRequest' => null,
+                    'insideModal' => true,
+                ])
+            </div>
+        </dialog>
+        <script>
+            (() => {
+                const modal = document.getElementById('service-request-modal');
+                if (!modal) return;
+
+                document.querySelectorAll('[data-service-request-open]').forEach((button) => {
+                    button.addEventListener('click', () => modal.showModal());
+                });
+                document.querySelectorAll('[data-service-request-close]').forEach((button) => {
+                    button.addEventListener('click', () => modal.close());
+                });
+                modal.addEventListener('cancel', (event) => event.preventDefault());
+                if (modal.dataset.autoOpen === 'true') modal.showModal();
+            })();
+        </script>
     @endif
 @endsection

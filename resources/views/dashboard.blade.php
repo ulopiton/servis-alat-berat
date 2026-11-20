@@ -62,7 +62,7 @@
                 <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->first() }}</div>
             @endif
 
-            <p class="mb-3 text-sm text-gray-500">Data unit berserial menunjukkan kondisi saat ini. Pergerakan, work order, dan pengajuan mengikuti periode terpilih; retur hanya catatan laporan dan tidak menambah stok.</p>
+            <p class="mb-3 text-sm text-gray-500">Data unit berserial menunjukkan kondisi saat ini. Pergerakan, work order, dan pengajuan mengikuti periode terpilih. retur hanya catatan laporan dan tidak menambah stok.</p>
 
             <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <article class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -158,7 +158,7 @@
                             <h2 class="text-base font-semibold text-gray-900">Tren pengajuan servis</h2>
                             <p class="mt-1 text-sm text-gray-500">Jumlah pengajuan per {{ $period === 'day' ? 'jam' : 'hari' }} · {{ $periodLabel }}</p>
                         </div>
-                        <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">{{ $approvalNames[$approval] }}</span>
+                        <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">{{ $approvalNames[(string) $approval] ?? $approvalNames['all'] }}</span>
                     </div>
                     <div class="mt-5 overflow-x-auto">
                         <div class="min-w-152">

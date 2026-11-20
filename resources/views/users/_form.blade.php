@@ -7,7 +7,7 @@
 <div>
     <label for="{{ $formIdPrefix }}-username" class="mb-2 block text-sm font-medium text-gray-900">Username</label>
     <input id="{{ $formIdPrefix }}-username" name="username" type="text" maxlength="20" required
-        value="{{ $useOldInput ? old('username', $user->username ?? '') : ($user->username ?? '') }}"
+        value="{{ $useOldInput ? old('username', $user->username ?? '') : $user->username ?? '' }}"
         @unless (isset($user)) placeholder="Masukkan username" @endunless
         class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
     @if ($useOldInput)
@@ -21,8 +21,7 @@
     <label for="{{ $formIdPrefix }}-password" class="mb-2 block text-sm font-medium text-gray-900">Password</label>
     <div class="relative">
         <input id="{{ $formIdPrefix }}-password" name="password" type="password" autocomplete="new-password"
-            placeholder="{{ isset($user) ? 'Kosongkan jika tidak diubah' : 'Masukkan password' }}"
-            @required(! isset($user))
+            placeholder="{{ isset($user) ? 'Kosongkan jika tidak diubah' : 'Masukkan password' }}" @required(!isset($user))
             class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 pr-24 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
         <button type="button" data-toggle-password="{{ $formIdPrefix }}-password"
             class="absolute inset-y-0 right-0 px-3 text-sm font-medium text-teal-700 hover:text-teal-800">
@@ -47,7 +46,8 @@
         class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
         <option value="">Pilih role</option>
         @foreach ($roles as $role)
-            <option value="{{ $role->name }}" @selected(($useOldInput ? old('role', $currentRole) : $currentRole) === $role->name)>{{ ucfirst(str_replace('_', ' ', $role->name)) }}</option>
+            <option value="{{ $role->name }}" @selected(($useOldInput ? old('role', $currentRole) : $currentRole) === $role->name)>
+                {{ ucfirst(str_replace('_', ' ', $role->name)) }}</option>
         @endforeach
     </select>
     @if ($useOldInput)

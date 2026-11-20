@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     @vite(['resources/css/app-class.css', 'resources/js/app.js'])
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
     <title>@yield('title')</title>
@@ -20,6 +21,7 @@
         <footer class="md:ml-64">
             @include('layouts.footer')
         </footer>
+        @stack('scripts')
     </div>
 
 </body>

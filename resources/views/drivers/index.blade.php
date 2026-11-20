@@ -1,6 +1,6 @@
 @extends('layouts.master')
 
-@section('title', 'Driver')
+@section('title', 'Manajemen Driver')
 
 @section('content')
     <section class="flex-1 bg-gray-100 p-4 sm:p-5">
@@ -11,10 +11,19 @@
                     <p class="mt-1 text-sm text-gray-500">Kelola data pengemudi kendaraan.</p>
                 </div>
                 @can('drivers.create')
-                    <button type="button" data-modal-open="driver-create"
-                        class="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
-                        <span aria-hidden="true" class="text-lg leading-none">+</span> Tambah driver
-                    </button>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" data-modal-open="driver-create"
+                            class="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
+                            <span aria-hidden="true" class="text-lg leading-none">+</span> Tambah driver
+                        </button>
+                        <x-masterdata-import-modal entity="drivers" title="Driver"
+                            endpoint="{{ route('masterdata.import', 'drivers') }}"
+                            :columns="[
+                                ['key' => 'nama_driver', 'label' => 'Nama', 'aliases' => ['Nama driver'], 'required' => true, 'type' => 'string', 'example' => 'Budi Santoso'],
+                                ['key' => 'nik_driver', 'label' => 'NIK', 'required' => true, 'type' => 'string', 'example' => '3174000000000001'],
+                                ['key' => 'is_active', 'label' => 'Status', 'aliases' => ['Aktif'], 'required' => true, 'type' => 'boolean', 'example' => 'Aktif'],
+                            ]" />
+                    </div>
                 @endcan
             </div>
 
@@ -29,6 +38,7 @@
                 <div class="border-b border-gray-200 p-4">
                     <form method="GET" action="{{ route('drivers.index') }}" class="flex max-w-xl gap-2">
                         <label for="driver-search" class="sr-only">Cari driver</label>
+                        <x-icon name="search" class="w-8 h-10 stroke-1 fill-gray-500"/>
                         <input id="driver-search" name="search" value="{{ $search }}" type="search"
                             placeholder="Cari nama atau NIK driver"
                             class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">

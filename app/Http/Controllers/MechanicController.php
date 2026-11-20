@@ -14,6 +14,7 @@ class MechanicController extends Controller
     public function create(Request $request): View
     {
         abort_unless($request->user()->can('mechanics.create'), 403);
+
         return $this->index($request);
     }
 
@@ -23,7 +24,7 @@ class MechanicController extends Controller
         $search = trim((string) $request->query('search', ''));
 
         $mechanics = DB::table('mechanics')
-            ->select('id_mechanic', 'mechanic_name', 'mechanic_nik')
+            ->select('id_mechanic', 'mechanic_name', 'mechanic_nik', 'is_active')
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query->where('mechanic_name', 'like', "%{$search}%")
@@ -50,8 +51,10 @@ class MechanicController extends Controller
         abort_unless($request->user()->can('mechanics.create'), 403);
         $validated = $request->validate([
             'mechanic_name' => ['required', 'string', 'max:255', 'unique:mechanics,mechanic_name'],
-            'mechanic_nik' => ['nullable', 'string', 'digits:16', 'unique:mechanics,mechanic_nik'],
+            'mechanic_nik' => ['required', 'string', 'digits:16', 'unique:mechanics,mechanic_nik'],
+            'is_active' => ['nullable', 'boolean'],
         ]);
+        $validated['is_active'] = $request->boolean('is_active');
 
         DB::transaction(function () use ($validated): void {
             DB::table('mechanics')->insert([
@@ -73,11 +76,12 @@ class MechanicController extends Controller
                 Rule::unique('mechanics', 'mechanic_name')->ignore($mechanic, 'id_mechanic'),
             ],
             'mechanic_nik' => [
-                'nullable',
+                'required',
                 'string',
                 'digits:16',
                 Rule::unique('mechanics', 'mechanic_nik')->ignore($mechanic, 'id_mechanic'),
             ],
+            'is_active' => ['nullable', 'boolean'],
         ]);
 
         DB::transaction(function () use ($mechanic, $validated): void {
@@ -89,39 +93,54 @@ class MechanicController extends Controller
 
             DB::table('mechanics')->where('id_mechanic', $mechanic)->update([
                 ...$validated,
+                'is_active' => (bool) ($validated['is_active'] ?? false),
             ]);
         });
 
         return redirect()->route('mechanics.index')->with('success', 'Mekanik berhasil diperbarui.');
     }
 
-    public function destroy(int $mechanic): RedirectResponse
+    public function destroy(Request $request, int $mechanic): RedirectResponse
     {
-        abort_unless(auth()->user()->can('mechanics.delete'), 403);
-        $deleted = DB::transaction(function () use ($mechanic): bool {
+        abort_unless($request->user()->can('mechanics.delete'), 403);
+        $result = DB::transaction(function () use ($mechanic): array {
             $current = DB::table('mechanics')
                 ->where('id_mechanic', $mechanic)
                 ->lockForUpdate()
-                ->first(['id_mechanic']);
+                ->first(['id_mechanic', 'is_active']);
             abort_if($current === null, 404);
 
+            if ($current->is_active) {
+                return ['deleted' => false, 'reason' => 'active'];
+            }
+
             if (Schema::hasTable('work_orders')) {
-                $workOrders = DB::table('work_orders')->where('mechanic_name', $mechanic);
+                $workOrders = null;
+                if (Schema::hasColumn('work_orders', 'mechanic_name')) {
+                    $workOrders = DB::table('work_orders')->where('mechanic_name', $mechanic);
+                }
                 if (Schema::hasColumn('work_orders', 'completed_by_mechanic_id')) {
-                    $workOrders->orWhere('completed_by_mechanic_id', $mechanic);
+                    $workOrders = $workOrders
+                        ? $workOrders->orWhere('completed_by_mechanic_id', $mechanic)
+                        : DB::table('work_orders')->where('completed_by_mechanic_id', $mechanic);
                 }
 
-                if ($workOrders->exists()) {
-                    return false;
+                if ($workOrders && $workOrders->exists()) {
+                    return ['deleted' => false, 'reason' => 'used'];
                 }
             }
 
             DB::table('mechanics')->where('id_mechanic', $mechanic)->delete();
 
-            return true;
+            return ['deleted' => true, 'reason' => null];
         });
 
-        if (! $deleted) {
+        if (! $result['deleted'] && $result['reason'] === 'active') {
+            return redirect()->route('mechanics.index')
+                ->with('error', 'Mekanik masih aktif. Nonaktifkan mekanik terlebih dahulu sebelum menghapusnya.');
+        }
+
+        if (! $result['deleted']) {
             return redirect()->route('mechanics.index')
                 ->with('error', 'Mekanik tidak dapat dihapus karena sudah digunakan pada work order.');
         }

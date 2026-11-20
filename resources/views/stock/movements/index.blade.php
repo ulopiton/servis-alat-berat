@@ -8,7 +8,9 @@
             <div class="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
                     <h1 class="text-2xl font-semibold text-gray-900">Stok suku cadang</h1>
-                    <p class="mt-1 text-sm text-gray-500">Pantau mutasi manual dan penggunaan suku cadang dari work order yang selesai.</p>
+                    <p class="mt-1 text-sm text-gray-500">
+                        Pantau mutasi manual dan penggunaan suku cadang dari work order yang selesai.
+                    </p>
                 </div>
                 <div class="flex flex-wrap gap-2">
                     @if (auth()->user()->can('stock-movements.create'))
@@ -21,10 +23,12 @@
             </div>
 
             @if (session('success'))
-                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}</div>
+                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}
+                </div>
             @endif
             @if ($errors->movement->any())
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->movement->first() }}</div>
+                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">
+                    {{ $errors->movement->first() }}</div>
             @endif
 
             @if (auth()->user()->can('stock-movements.create'))
@@ -102,36 +106,45 @@
                                         <span class="font-medium text-gray-900">{{ $movement->nama_item }}</span>
                                         <span class="mt-1 block text-xs text-gray-400">{{ $movement->code_item }}</span>
                                         @if ($movement->serial_number)
-                                            <span class="mt-1 block text-xs text-gray-500">Serial: {{ $movement->serial_number }}</span>
+                                            <span class="mt-1 block text-xs text-gray-500">Serial:
+                                                {{ $movement->serial_number }}</span>
                                         @endif
                                     </td>
                                     <td class="px-4 py-4">{{ $movement->wo_number ?? 'Tidak ada' }}</td>
                                     <td class="px-4 py-4">
                                         @if ($movement->tipe === 'out' && $movement->wo_number)
-                                            <span class="inline-flex rounded-md bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-700">Penggunaan WO</span>
+                                            <span
+                                                class="inline-flex rounded-md bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-700">Penggunaan
+                                                WO</span>
                                         @else
                                             {{ ['in' => 'Masuk', 'out' => 'Keluar', 'returned' => 'Dikembalikan'][$movement->tipe] ?? $movement->tipe }}
                                         @endif
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-4 font-medium">
-                                        {{ $movement->tipe === 'out' ? '−' : '+' }}{{ $movement->qty }} {{ $movement->satuan_item }}
+                                        {{ $movement->tipe === 'out' ? '−' : '+' }}{{ $movement->qty }}
+                                        {{ $movement->satuan_item }}
                                     </td>
                                     @if (auth()->user()->can('stock-movements.update') || auth()->user()->can('stock-movements.delete'))
                                         <td class="px-4 py-4">
                                             @if ($movement->wo_status === 'finished')
-                                                <span class="block text-right text-xs text-gray-400">Riwayat WO selesai</span>
+                                                <span class="block text-right text-xs text-gray-400">Riwayat WO
+                                                    selesai</span>
                                             @else
                                                 <div class="flex justify-end gap-3">
                                                     @can('stock-movements.update')
-                                                    <a href="{{ route('stock-movements.edit', $movement->id_sm) }}" class="btn-edit">
-                                                        <x-icon name="edit" class="w-4 h-4"/> Edit
-                                                    </a>
+                                                        <a href="{{ route('stock-movements.edit', $movement->id_sm) }}"
+                                                            class="btn-edit">
+                                                            <x-icon name="edit" class="w-4 h-4" /> Edit
+                                                        </a>
                                                     @endcan
                                                     @can('stock-movements.delete')
-                                                    <form method="POST" action="{{ route('stock-movements.destroy', $movement->id_sm) }}" onsubmit="return confirm('Hapus pergerakan ini dan kembalikan stok?')">
-                                                        @csrf @method('DELETE')
-                                                        <button type="submit" class="btn-hapus"><x-icon name="hapus" class="w-4 h-4"/> Hapus</button>
-                                                    </form>
+                                                        <form method="POST"
+                                                            action="{{ route('stock-movements.destroy', $movement->id_sm) }}"
+                                                            onsubmit="return confirm('Hapus pergerakan ini dan kembalikan stok?')">
+                                                            @csrf @method('DELETE')
+                                                            <button type="submit" class="btn-hapus"><x-icon name="hapus"
+                                                                    class="w-4 h-4" /> Hapus</button>
+                                                        </form>
                                                     @endcan
                                                 </div>
                                             @endif
@@ -165,7 +178,8 @@
                     <div class="flex items-center justify-between border-b border-gray-200 p-5">
                         <div>
                             <h2 class="text-lg font-semibold text-gray-900">Catat pergerakan stok</h2>
-                            <p class="mt-1 text-sm text-gray-500">Work order wajib untuk stok keluar dan dikembalikan, tetapi tidak diperlukan untuk stok masuk.</p>
+                            <p class="mt-1 text-sm text-gray-500">Work order wajib untuk stok keluar dan dikembalikan,
+                                tetapi tidak diperlukan untuk stok masuk.</p>
                         </div>
                         <button type="button" data-modal-hide="stock-movement-modal"
                             class="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-900" aria-label="Tutup">
@@ -175,7 +189,8 @@
                     <form method="POST" action="{{ route('stock-movements.store') }}" class="space-y-4 p-5">
                         @csrf
                         <div data-work-order-fields>
-                            <label for="movement-wo" class="mb-2 block text-sm font-medium text-gray-900">Work order</label>
+                            <label for="movement-wo" class="mb-2 block text-sm font-medium text-gray-900">Work
+                                order</label>
                             <select id="movement-wo" name="wo_number" data-movement-work-order
                                 class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
                                 <option value="">Pilih work order</option>
@@ -189,18 +204,21 @@
                                 <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                             @enderror
                             @if ($workOrders->isEmpty())
-                                <p class="mt-1 text-sm text-amber-700">Belum ada work order. Work order diperlukan untuk stok keluar atau dikembalikan.</p>
+                                <p class="mt-1 text-sm text-amber-700">Belum ada work order. Work order diperlukan untuk
+                                    stok keluar atau dikembalikan.</p>
                             @endif
                         </div>
                         <div>
-                            <label for="movement-item" class="mb-2 block text-sm font-medium text-gray-900">Suku cadang</label>
+                            <label for="movement-item" class="mb-2 block text-sm font-medium text-gray-900">Suku
+                                cadang</label>
                             <select id="movement-item" name="code_item" required data-movement-item
                                 class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
                                 <option value="">Pilih suku cadang</option>
                                 @foreach ($movementItems as $item)
                                     <option value="{{ $item->code_item }}" data-serialized="{{ $item->is_serialized }}"
                                         @selected(old('code_item') === $item->code_item)>
-                                        {{ $item->nama_item }} ({{ $item->code_item }}) · {{ $item->stock - $item->reserved_stock }} {{ $item->satuan_item }}
+                                        {{ $item->nama_item }} ({{ $item->code_item }}) ·
+                                        {{ $item->stock - $item->reserved_stock }} {{ $item->satuan_item }}
                                     </option>
                                 @endforeach
                             </select>
@@ -209,7 +227,8 @@
                             @enderror
                         </div>
                         <div>
-                            <label for="movement-type" class="mb-2 block text-sm font-medium text-gray-900">Jenis pergerakan</label>
+                            <label for="movement-type" class="mb-2 block text-sm font-medium text-gray-900">Jenis
+                                pergerakan</label>
                             <select id="movement-type" name="tipe" required data-movement-type
                                 class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
                                 <option value="in" @selected(old('tipe', 'in') === 'in')>Stok masuk</option>
@@ -217,7 +236,8 @@
                                 <option value="returned" @selected(old('tipe') === 'returned')>Stok dikembalikan</option>
                             </select>
                             <p class="mt-1 hidden text-xs text-amber-700" data-serialized-incoming-help>
-                                Untuk suku cadang berserial, tambahkan unit beserta nomor serial melalui halaman edit suku cadang.
+                                Untuk suku cadang berserial, tambahkan unit beserta nomor serial melalui halaman edit suku
+                                cadang.
                             </p>
                         </div>
                         <div>

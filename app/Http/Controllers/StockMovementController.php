@@ -13,43 +13,6 @@ class StockMovementController extends Controller
 {
     public function __construct(private readonly ItemUnitController $units) {}
 
-    /** Record approved work order parts as outgoing stock when the work is completed. */
-    public static function recordWorkOrderUsage(string $workOrder): void
-    {
-        $lines = DB::table('work_order_items')
-            ->where('wo_number', $workOrder)
-            ->get(['code_item', 'serial_number', 'quantity']);
-
-        foreach ($lines as $line) {
-            $alreadyRecorded = DB::table('stock_movements')
-                ->where('wo_number', $workOrder)
-                ->where('code_item', $line->code_item)
-                ->where('quantity_status', 'out')
-                ->where('quantity', $line->quantity)
-                ->when($line->serial_number === null,
-                    fn ($query) => $query->whereNull('serial_number'),
-                    fn ($query) => $query->where('serial_number', $line->serial_number))
-                ->exists();
-
-            if (! $alreadyRecorded) {
-                DB::table('stock_movements')->insert([
-                    'wo_number' => $workOrder,
-                    'code_item' => $line->code_item,
-                    'serial_number' => $line->serial_number,
-                    'quantity_status' => 'out',
-                    'quantity' => $line->quantity,
-                    'created_at' => now(),
-                ]);
-            }
-
-            if ($line->serial_number !== null) {
-                DB::table('item_units')->where('serial_number', $line->serial_number)
-                    ->where('code_item', $line->code_item)->where('status', 'reserved')
-                    ->update(['status' => 'used']);
-            }
-        }
-    }
-
     public function index(): View
     {
         abort_unless(auth()->user()->can('stock-movements.view'), 403);
@@ -67,12 +30,8 @@ class StockMovementController extends Controller
             ->first();
 
         $itemColumns = ['code_item', 'nama_item', 'is_serialized', 'satuan_item'];
-        $itemColumns[] = \Illuminate\Support\Facades\Schema::hasColumn('items', 'stock')
-            ? 'stock'
-            : DB::raw('0 as stock');
-        $itemColumns[] = \Illuminate\Support\Facades\Schema::hasColumn('items', 'reserved_stock')
-            ? 'reserved_stock'
-            : DB::raw('0 as reserved_stock');
+        $itemColumns[] = 'stock';
+        $itemColumns[] = DB::raw("(SELECT COUNT(*) FROM item_units WHERE item_units.code_item = items.code_item AND item_units.status = 'reserved') as reserved_stock");
         $movementItems = DB::table('items')->orderBy('nama_item')->get($itemColumns);
         $workOrders = DB::table('work_orders')
             ->orderByDesc('wo_number')
@@ -98,12 +57,33 @@ class StockMovementController extends Controller
             ->select(
                 'movement.id_sm', 'movement.wo_number', 'movement.code_item', 'movement.serial_number',
                 'movement.quantity', 'movement.created_at', 'items.nama_item', 'items.satuan_item',
+                'movement.return_reason',
                 'work_orders.request_number',
             )
             ->orderByDesc('movement.created_at')
             ->paginate(20);
 
         return view('stock.movements.returns', compact('items', 'workOrders', 'returns'));
+    }
+
+    /** Return the parts recorded against a work order for the return form lookup. */
+    public function returnableItems(string $workOrder)
+    {
+        abort_unless(auth()->user()->can('stock-movements.view'), 403);
+
+        $exists = DB::table('work_orders')->where('wo_number', $workOrder)->exists();
+        abort_unless($exists, 404);
+
+        $items = DB::table('work_order_items as usage')
+            ->join('items', 'items.code_item', '=', 'usage.code_item')
+            ->where('usage.wo_number', $workOrder)
+            ->orderBy('items.nama_item')
+            ->get([
+                'usage.code_item', 'usage.serial_number', 'usage.quantity',
+                'items.nama_item', 'items.satuan_item', 'items.is_serialized',
+            ]);
+
+        return response()->json($items);
     }
 
     /** Record a return for reporting only; this does not change stock or item-unit status. */
@@ -116,6 +96,7 @@ class StockMovementController extends Controller
             'code_item' => ['required', 'string', Rule::exists('items', 'code_item')],
             'quantity' => ['required', 'integer', 'min:1', 'max:2147483647'],
             'serial_number' => ['nullable', 'string', 'max:30', Rule::exists('item_units', 'serial_number')],
+            'return_reason' => ['required', 'string', 'max:500'],
         ]);
 
         $item = DB::table('items')->where('code_item', $validated['code_item'])->first([
@@ -149,6 +130,7 @@ class StockMovementController extends Controller
             'serial_number' => $validated['serial_number'] ?? null,
             'quantity_status' => 'returned',
             'quantity' => $validated['quantity'],
+            'return_reason' => $validated['return_reason'],
             'created_at' => now(),
         ]);
 
@@ -192,8 +174,8 @@ class StockMovementController extends Controller
                 'wo_number' => $validated['wo_number'],
                 'code_item' => $item->code_item,
                 'serial_number' => $serialNumber,
-                'tipe' => $validated['tipe'],
-                'qty' => $item->is_serialized ? 1 : $validated['qty'],
+                'quantity_status' => $validated['tipe'],
+                'quantity' => $item->is_serialized ? 1 : $validated['qty'],
                 'created_at' => $now,
             ], $serialNumbers);
 
@@ -220,13 +202,13 @@ class StockMovementController extends Controller
             }
             $item = $this->lockItem($current->code_item);
             $serialized = (bool) $item->is_serialized;
-            if ($serialized && $current->tipe !== $validated['tipe']) {
+            if ($serialized && $current->quantity_status !== $validated['tipe']) {
                 $this->fail('tipe', 'Jenis pergerakan unit serial tidak dapat diubah saat mengedit. Hapus lalu catat pergerakan yang benar.');
             }
             if ($serialized && (int) $validated['qty'] !== 1) {
                 $this->fail('qty', 'Setiap pergerakan serial mewakili tepat satu unit.');
             }
-            if ($serialized && $current->tipe === 'in') {
+            if ($serialized && $current->quantity_status === 'in') {
                 $validated['serial_number'] = $current->serial_number;
                 $validated['tahun_produksi'] = DB::table('item_units')
                     ->where('serial_number', $current->serial_number)
@@ -237,16 +219,16 @@ class StockMovementController extends Controller
             $serialNumbers = $this->apply(
                 $item,
                 $validated,
-                $serialized && $current->tipe === 'out' ? $current->serial_number : null,
-                $current->tipe === 'returned' ? (int) $current->id_sm : null,
+                $serialized && $current->quantity_status === 'out' ? $current->serial_number : null,
+                $current->quantity_status === 'returned' ? (int) $current->id_sm : null,
             );
 
             DB::table('stock_movements')->where('id_sm', $movement)->update([
                 'wo_number' => $validated['wo_number'],
                 'code_item' => $item->code_item,
                 'serial_number' => $serialNumbers[0] ?? null,
-                'tipe' => $validated['tipe'],
-                'qty' => $validated['qty'],
+                'quantity_status' => $validated['tipe'],
+                'quantity' => $validated['qty'],
             ]);
         });
 
@@ -295,6 +277,11 @@ class StockMovementController extends Controller
         if ($item === null) {
             $this->fail('code_item', 'Suku cadang tidak ditemukan.');
         }
+
+        $item->reserved_stock = DB::table('item_units')
+            ->where('code_item', $codeItem)
+            ->where('status', 'reserved')
+            ->count();
 
         return $item;
     }
@@ -427,7 +414,7 @@ class StockMovementController extends Controller
             ->join('item_units', 'item_units.serial_number', '=', 'issued.serial_number')
             ->where('issued.wo_number', $workOrder)
             ->where('issued.code_item', $codeItem)
-            ->where('issued.tipe', 'out')
+            ->where('issued.quantity_status', 'out')
             ->where('item_units.status', 'used')
             ->whereNotNull('issued.serial_number')
             ->whereNotExists(function ($query) use ($workOrder, $codeItem, $excludedReturnMovement): void {
@@ -435,7 +422,7 @@ class StockMovementController extends Controller
                     ->from('stock_movements as returned')
                     ->where('returned.wo_number', $workOrder)
                     ->where('returned.code_item', $codeItem)
-                    ->where('returned.tipe', 'returned')
+                    ->where('returned.quantity_status', 'returned')
                     ->whereColumn('returned.serial_number', 'issued.serial_number')
                     ->when($excludedReturnMovement !== null, function ($query) use ($excludedReturnMovement): void {
                         $query->where('returned.id_sm', '!=', $excludedReturnMovement);
@@ -455,23 +442,23 @@ class StockMovementController extends Controller
 
     private function reverse(object $movement, object $item): void
     {
-        $qty = (int) $movement->qty;
+        $qty = (int) $movement->quantity;
         $serialized = (bool) $item->is_serialized;
         if ($serialized) {
             if ($qty !== 1 || $movement->serial_number === null) {
                 $this->fail('movement', 'Pergerakan unit serial ini tidak dapat dibalik karena data serialnya tidak lengkap.');
             }
 
-            if ($movement->tipe === 'in') {
+            if ($movement->quantity_status === 'in') {
                 $this->units->removeReceived($item->code_item, $movement->serial_number, (int) $movement->id_sm);
-            } elseif ($movement->tipe === 'out') {
+            } elseif ($movement->quantity_status === 'out') {
                 $this->units->transition($item->code_item, $movement->serial_number, 'used', 'available');
             } else {
                 $this->units->transition($item->code_item, $movement->serial_number, 'available', 'used');
             }
         }
 
-        $delta = $movement->tipe === 'out' ? $qty : -$qty;
+        $delta = $movement->quantity_status === 'out' ? $qty : -$qty;
         $nextStock = (int) $item->stock + $delta;
 
         if ($nextStock < (int) $item->reserved_stock) {
@@ -484,7 +471,7 @@ class StockMovementController extends Controller
         ]);
         $item->stock = $nextStock;
 
-        if ($serialized && $movement->tipe === 'in') {
+        if ($serialized && $movement->quantity_status === 'in') {
             DB::table('stock_movements')->where('id_sm', $movement->id_sm)->update(['serial_number' => null]);
         }
     }

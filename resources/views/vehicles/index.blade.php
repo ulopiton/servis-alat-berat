@@ -8,16 +8,28 @@
             <div class="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
                     <h1 class="text-2xl font-semibold text-gray-900">Manajemen Kendaraan</h1>
-                    <p class="mt-1 text-sm text-gray-500">Kelola kendaraan dan driver yang ditugaskan.</p>
+                    <p class="mt-1 text-sm text-gray-500">Kelola kendaraan dan penugasan driver bila tersedia.</p>
                 </div>
-                <button type="button" data-modal-open="create-vehicle-modal"
-                    class="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700 gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4   h-4" viewBox="0 0 24 24">
-                        <path fill="currentColor"
-                            d="M11.883 3.007L12 3a1 1 0 0 1 .993.883L13 4v7h7a1 1 0 0 1 .993.883L21 12a1 1 0 0 1-.883.993L20 13h-7v7a1 1 0 0 1-.883.993L12 21a1 1 0 0 1-.993-.883L11 20v-7H4a1 1 0 0 1-.993-.883L3 12a1 1 0 0 1 .883-.993L4 11h7V4a1 1 0 0 1 .883-.993L12 3z" />
-                    </svg>
-                    Tambah kendaraan
-                </button>
+                @can('vehicles.create')
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" data-modal-open="create-vehicle-modal"
+                            class="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700 gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24">
+                                <path fill="currentColor"
+                                    d="M11.883 3.007L12 3a1 1 0 0 1 .993.883L13 4v7h7a1 1 0 0 1 .993.883L21 12a1 1 0 0 1-.883.993L20 13h-7v7a1 1 0 0 1-.883.993L12 21a1 1 0 0 1-.993-.883L11 20v-7H4a1 1 0 0 1-.993-.883L3 12a1 1 0 0 1 .883-.993L4 11h7V4a1 1 0 0 1 .883-.993L12 3z" />
+                            </svg>
+                            Tambah kendaraan
+                        </button>
+                        <x-masterdata-import-modal entity="vehicles" title="Kendaraan"
+                            endpoint="{{ route('masterdata.import', 'vehicles') }}"
+                            :columns="[
+                                ['key' => 'plat_kendaraan', 'label' => 'Plat Kendaraan', 'aliases' => ['Plat', 'Nomor Polisi'], 'required' => true, 'type' => 'string', 'example' => 'BE 6234 USW'],
+                                ['key' => 'nomor_body', 'label' => 'Nomor Body', 'required' => true, 'type' => 'string', 'example' => 'BD-TYT-001'],
+                                ['key' => 'merek_kendaraan', 'label' => 'Merek Kendaraan', 'aliases' => ['Merek', 'Kendaraan'], 'required' => true, 'type' => 'string', 'example' => 'Toyota Innova Reborn'],
+                                ['key' => 'nama_driver', 'label' => 'Driver', 'aliases' => ['Nama Driver'], 'required' => false, 'type' => 'string', 'example' => '-'],
+                            ]" />
+                    </div>
+                @endcan
             </div>
 
             @if (session('success'))
@@ -35,14 +47,14 @@
                 <div class="border-b border-gray-200 p-4">
                     <form method="GET" action="{{ route('vehicles.index') }}" class="flex max-w-lg gap-2">
                         <label for="search" class="sr-only">Cari kendaraan</label>
-                        <x-icon name="search" class="w-8 h-10 stroke-1 fill-gray-500"/> 
-                        <input id="search" name="search" type="search"
-                            value="{{ $search }}" placeholder="Cari plat, nomor body, merek, atau driver"
+                        <x-icon name="search" class="w-8 h-10 stroke-1 fill-gray-500" />
+                        <input id="search" name="search" type="search" value="{{ $search }}"
+                            placeholder="Cari plat, nomor body, merek, atau driver"
                             class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
-                            <button type="submit"
-                                class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                                Cari
-                            </button>
+                        <button type="submit"
+                            class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                            Cari
+                        </button>
                     </form>
                 </div>
 
@@ -67,7 +79,7 @@
                                     <td class="px-6 py-4 font-medium text-gray-900">{{ $vehicle->plat_kendaraan }}</td>
                                     <td class="px-6 py-4">{{ $vehicle->nomor_body }}</td>
                                     <td class="px-6 py-4">{{ $vehicle->merek_kendaraan }}</td>
-                                    <td class="px-6 py-4">{{ $vehicle->nama_driver }}</td>
+                                    <td class="px-6 py-4">{{ $vehicle->nama_driver ?: 'Tidak ditetapkan' }}</td>
                                     @if (auth()->user()->can('vehicles.update') || auth()->user()->can('vehicles.delete'))
                                         <td class="px-6 py-4">
                                             <div class="flex justify-end gap-3">
@@ -97,7 +109,8 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ auth()->user()->can('vehicles.update') || auth()->user()->can('vehicles.delete') ? 6 : 5 }}" class="px-6 py-10 text-center text-gray-500">
+                                    <td colspan="{{ auth()->user()->can('vehicles.update') || auth()->user()->can('vehicles.delete') ? 6 : 5 }}"
+                                        class="px-6 py-10 text-center text-gray-500">
                                         Belum ada kendaraan yang cocok.
                                     </td>
                                 </tr>

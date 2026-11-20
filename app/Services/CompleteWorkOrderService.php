@@ -16,12 +16,16 @@ class CompleteWorkOrderService
                 ->first();
             abort_if($workOrder === null, 404);
 
-            if ($workOrder->status === 'completed' && $workOrder->stock_deducted_at !== null) {
+            // Completion is idempotent. It records usage for reporting only;
+            // it never changes stock balances or item-unit availability.
+            if ($workOrder->wo_status === 'finished') {
                 return;
             }
-
-            if ($workOrder->status !== 'in_progress' || $workOrder->stock_deducted_at !== null) {
+            if ($workOrder->wo_status !== 'proccessed') {
                 $this->fail('status', 'Work order ini tidak dapat diselesaikan dalam status saat ini.');
+            }
+            if ($workOrder->wo_status_approval !== 'approved') {
+                $this->fail('status', 'Work order hanya dapat diselesaikan setelah disetujui.');
             }
 
             $serviceRequest = DB::table('service_requests')
@@ -29,183 +33,106 @@ class CompleteWorkOrderService
                 ->lockForUpdate()
                 ->first();
             abort_if($serviceRequest === null, 404);
-
-            if ($serviceRequest->servis_request_status !== 'diterima'
-                || $serviceRequest->servis_status !== 'proses') {
+            if ($serviceRequest->servis_request_status !== 'diterima' || $serviceRequest->servis_status !== 'proses') {
                 $this->fail('status', 'Pengajuan servis tidak lagi berstatus disetujui dan diproses.');
             }
 
-            $requestItems = DB::table('service_request_items')
-                ->where('request_number', $workOrder->request_number)
-                ->orderBy('item_code')
-                ->orderBy('id_sri')
+            // work_order_items is the canonical approved parts list. There is
+            // intentionally no service_request_items table in this schema.
+            $lines = DB::table('work_order_items')
+                ->where('wo_number', $workOrderNumber)
+                ->orderBy('code_item')
+                ->orderBy('id_wo_item')
                 ->lockForUpdate()
-                ->get(['id_sri', 'item_code', 'jumlah_request']);
-            $itemGroups = $requestItems->groupBy('item_code')->sortKeys();
-            $itemCodes = $itemGroups->keys()->all();
-            $now = now();
-
-            $items = collect();
-            $previousMovements = collect();
-            $availableUnits = collect();
-
-            if ($itemCodes !== []) {
-                $items = DB::table('items')
-                    ->whereIn('code_item', $itemCodes)
-                    ->orderBy('code_item')
-                    ->lockForUpdate()
-                    ->get()
-                    ->keyBy('code_item');
-
-                foreach ($itemCodes as $codeItem) {
-                    if (! $items->has($codeItem)) {
-                        $this->fail('status', "Suku cadang {$codeItem} pada pengajuan tidak ditemukan.");
-                    }
-                }
-
-                $previousMovements = DB::table('stock_movements')
-                    ->where('wo_number', $workOrderNumber)
-                    ->whereIn('code_item', $itemCodes)
-                    ->where('tipe', 'out')
-                    ->orderBy('id_sm')
-                    ->lockForUpdate()
-                    ->get(['code_item', 'serial_number', 'qty'])
-                    ->groupBy('code_item');
-
-                $serializedCodes = $items
-                    ->filter(static fn (object $item): bool => (bool) $item->is_serialized)
-                    ->keys()
-                    ->all();
-
-                if ($serializedCodes !== []) {
-                    $availableUnits = DB::table('item_units')
-                        ->whereIn('code_item', $serializedCodes)
-                        ->where('status', 'available')
-                        ->orderBy('code_item')
-                        ->orderBy('serial_number')
-                        ->lockForUpdate()
-                        ->get(['code_item', 'serial_number'])
-                        ->groupBy('code_item');
-                }
+                ->get(['id_wo_item', 'code_item', 'serial_number', 'quantity']);
+            if ($lines->isEmpty()) {
+                $this->fail('status', 'Work order belum memiliki daftar suku cadang.');
             }
 
-            $deductions = [];
-            $serialsToUse = [];
-            $movementRows = [];
+            $codes = $lines->pluck('code_item')->unique()->sort()->values();
+            $items = DB::table('items')->whereIn('code_item', $codes)->orderBy('code_item')->lockForUpdate()->get()->keyBy('code_item');
+            $priorOut = DB::table('stock_movements')
+                ->where('wo_number', $workOrderNumber)
+                ->where('quantity_status', 'out')
+                ->orderBy('id_sm')
+                ->lockForUpdate()
+                ->get(['code_item', 'serial_number', 'quantity'])
+                ->groupBy('code_item');
 
-            foreach ($itemGroups as $codeItem => $lines) {
+            $newMovements = [];
+            $now = now();
+            foreach ($codes as $codeItem) {
                 $item = $items->get($codeItem);
                 if ($item === null) {
-                    $this->fail('status', "Suku cadang {$codeItem} pada pengajuan tidak ditemukan.");
+                    $this->fail('status', "Suku cadang {$codeItem} pada work order tidak ditemukan.");
                 }
 
-                $requested = (int) $lines->sum('jumlah_request');
-                $itemMovements = $previousMovements->get($codeItem, collect());
-                $alreadyIssued = (int) $itemMovements->sum('qty');
-
-                if ($alreadyIssued > $requested) {
-                    $this->fail(
-                        'status',
-                        "{$item->nama_item} sudah dikeluarkan {$alreadyIssued}, melebihi jumlah pengajuan {$requested}.",
-                    );
+                $itemLines = $lines->where('code_item', $codeItem);
+                $movements = $priorOut->get($codeItem, collect());
+                $requested = (int) $itemLines->sum('quantity');
+                $alreadyReported = (int) $movements->sum('quantity');
+                if ($alreadyReported > $requested) {
+                    $this->fail('status', "Jumlah {$item->nama_item} yang sudah tercatat melebihi work order.");
                 }
 
-                if ((bool) $item->is_serialized
-                    && $itemMovements->contains(fn ($movement) => $movement->serial_number === null || (int) $movement->qty !== 1)) {
-                    $this->fail('status', "Riwayat serial {$item->nama_item} tidak lengkap; work order tidak dapat diselesaikan.");
-                }
-
-                $remaining = $requested - $alreadyIssued;
-                $availableStock = max(0, (int) $item->stock - (int) $item->reserved_stock);
-                if ($availableStock < $remaining) {
-                    $this->fail(
-                        'status',
-                        "Stok {$item->nama_item} tidak cukup. Tersedia {$availableStock}, dibutuhkan {$remaining} lagi.",
-                    );
-                }
-
-                if ($remaining > 0) {
-                    $deductions[$codeItem] = $remaining;
-                }
-
-                if ($remaining > 0 && (bool) $item->is_serialized) {
-                    $serialUnits = $availableUnits->get($codeItem, collect())->take($remaining);
-                    if ($serialUnits->count() < $remaining) {
-                        $this->fail(
-                            'status',
-                            "Unit serial {$item->nama_item} tidak cukup. Tersedia {$serialUnits->count()}, dibutuhkan {$remaining}.",
-                        );
+                if ((bool) $item->is_serialized) {
+                    $requestedSerials = $itemLines->pluck('serial_number')->filter()->values();
+                    if ($requestedSerials->count() !== $requested || $requestedSerials->unique()->count() !== $requested) {
+                        $this->fail('status', "Daftar nomor seri {$item->nama_item} pada work order tidak lengkap atau duplikat.");
+                    }
+                    $reportedSerials = $movements->pluck('serial_number');
+                    if ($movements->contains(fn (object $movement): bool => $movement->serial_number === null || (int) $movement->quantity !== 1)
+                        || $reportedSerials->unique()->count() !== $reportedSerials->count()
+                        || $reportedSerials->diff($requestedSerials)->isNotEmpty()) {
+                        $this->fail('status', "Riwayat serial {$item->nama_item} tidak sesuai dengan daftar work order.");
                     }
 
-                    foreach ($serialUnits as $unit) {
-                        $serialsToUse[] = $unit->serial_number;
-                        $movementRows[] = [
+                    foreach ($itemLines as $line) {
+                        if ($reportedSerials->contains($line->serial_number)) {
+                            continue;
+                        }
+                        $newMovements[] = [
                             'wo_number' => $workOrderNumber,
                             'code_item' => $codeItem,
-                            'serial_number' => $unit->serial_number,
-                            'tipe' => 'out',
-                            'qty' => 1,
+                            'serial_number' => $line->serial_number,
+                            'quantity_status' => 'out',
+                            'quantity' => 1,
                             'created_at' => $now,
                         ];
                     }
-                } elseif ($remaining > 0) {
-                    $movementRows[] = [
-                        'wo_number' => $workOrderNumber,
-                        'code_item' => $codeItem,
-                        'serial_number' => null,
-                        'tipe' => 'out',
-                        'qty' => $remaining,
-                        'created_at' => $now,
-                    ];
+                } else {
+                    if ($itemLines->contains(fn (object $line): bool => $line->serial_number !== null)) {
+                        $this->fail('status', "Suku cadang {$item->nama_item} tidak menggunakan nomor seri.");
+                    }
+                    $remaining = $requested - $alreadyReported;
+                    if ($remaining > 0) {
+                        $newMovements[] = [
+                            'wo_number' => $workOrderNumber,
+                            'code_item' => $codeItem,
+                            'serial_number' => null,
+                            'quantity_status' => 'out',
+                            'quantity' => $remaining,
+                            'created_at' => $now,
+                        ];
+                    }
                 }
             }
 
-            if ($serialsToUse !== []) {
-                $updatedUnits = DB::table('item_units')
-                    ->whereIn('serial_number', $serialsToUse)
-                    ->where('status', 'available')
-                    ->update(['status' => 'used', 'updated_at' => $now]);
-
-                if ($updatedUnits !== count($serialsToUse)) {
-                    $this->fail('status', 'Satu atau lebih unit serial tidak lagi tersedia.');
-                }
-            }
-
-            if ($deductions !== []) {
-                $stockCase = 'CASE code_item';
-                foreach ($deductions as $codeItem => $quantity) {
-                    $stockCase .= ' WHEN '.DB::getPdo()->quote((string) $codeItem).' THEN '.(int) $quantity;
-                }
-                $stockCase .= ' ELSE 0 END';
-
-                DB::table('items')
-                    ->whereIn('code_item', array_keys($deductions))
-                    ->update([
-                        'stock' => DB::raw('stock - '.$stockCase),
-                        'updated_at' => $now,
-                    ]);
-            }
-
-            if ($movementRows !== []) {
-                DB::table('stock_movements')->insert($movementRows);
-            }
-
-            if ($requestItems->isNotEmpty()) {
-                DB::table('service_request_items')
-                    ->whereIn('id_sri', $requestItems->pluck('id_sri'))
-                    ->update(['jumlah_pakai' => DB::raw('jumlah_request')]);
+            if ($newMovements !== []) {
+                DB::table('stock_movements')->insert($newMovements);
             }
 
             DB::table('service_requests')->where('request_number', $workOrder->request_number)->update([
                 'servis_status' => 'selesai',
+                'updated_at' => $now,
             ]);
             DB::table('work_orders')->where('wo_number', $workOrderNumber)->update([
-                'mechanic_name' => $attributes['mechanic_name'],
+                'mechanic_name' => $attributes['mechanic_name'] ?? null,
                 'completed_by' => $adminId,
-                'started_at' => $attributes['started_at'],
-                'status' => 'completed',
+                'started_at' => $attributes['started_at'] ?? null,
+                'wo_status' => 'finished',
                 'completed_at' => $now,
-                'stock_deducted_at' => $now,
+                'updated_at' => $now,
             ]);
         }, 3);
     }

@@ -7,11 +7,14 @@
         <div class="mx-auto max-w-3xl px-4 lg:px-12">
             <div class="mb-6">
                 <h1 class="text-2xl font-semibold text-gray-900">Edit pergerakan stok</h1>
-                <p class="mt-1 text-sm text-gray-500">Perubahan akan membalik lalu menerapkan kembali pergerakan dalam satu transaksi.</p>
+                <p class="mt-1 text-sm text-gray-500">
+                    Perubahan akan membalik lalu menerapkan kembali pergerakan dalam satu transaksi.
+                </p>
             </div>
 
             @if ($errors->movement->any())
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->movement->first() }}</div>
+                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">
+                    {{ $errors->movement->first() }}</div>
             @endif
 
             <form method="POST" action="{{ route('stock-movements.update', $movement->id_sm) }}"
@@ -32,8 +35,7 @@
                         class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900">
                         <option value="">Pilih work order</option>
                         @foreach ($workOrders as $workOrder)
-                            <option value="{{ $workOrder->wo_number }}"
-                                @selected(old('wo_number', $movement->wo_number) === $workOrder->wo_number)>
+                            <option value="{{ $workOrder->wo_number }}" @selected(old('wo_number', $movement->wo_number) === $workOrder->wo_number)>
                                 {{ $workOrder->wo_number }} · {{ $workOrder->request_number }}
                             </option>
                         @endforeach
@@ -55,9 +57,10 @@
                         class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900">
                 </div>
                 @if ($movement->is_serialized)
-                <p class="rounded-lg bg-teal-50 p-3 text-sm text-teal-800">
-                    Unit serial dipilih otomatis berdasarkan status dan work order. Setiap pergerakan mewakili satu unit.
-                </p>
+                    <p class="rounded-lg bg-teal-50 p-3 text-sm text-teal-800">
+                        Unit serial dipilih otomatis berdasarkan status dan work order. Setiap pergerakan mewakili satu
+                        unit.
+                    </p>
                 @endif
                 <div class="flex flex-col-reverse gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end">
                     <a href="{{ route('stock-movements.index') }}"

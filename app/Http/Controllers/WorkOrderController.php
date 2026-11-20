@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\CompleteWorkOrderService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -43,12 +46,11 @@ class WorkOrderController extends Controller
                 'wo.request_number',
                 'wo.created_at',
                 'wo.wo_status_approval',
-                DB::raw('NULL as mechanic_name'),
-                DB::raw('NULL as completed_by'),
-                DB::raw('NULL as started_at'),
-                DB::raw('NULL as completed_at'),
+                'wo.mechanic_name',
+                'wo.completed_by',
+                'wo.started_at',
+                'wo.completed_at',
                 DB::raw("CASE wo.wo_status WHEN 'proccessed' THEN 'in_progress' WHEN 'finished' THEN 'completed' ELSE wo.wo_status END as status"),
-                DB::raw('NULL as stock_deducted_at'),
                 'sr.complaint',
                 'v.plat_kendaraan',
                 DB::raw('NULL as assigned_mechanic'),
@@ -61,8 +63,11 @@ class WorkOrderController extends Controller
 
         $validRequests = DB::table('service_requests as sr')
             ->join('vehicles as v', 'v.id_vehicle', '=', 'sr.id_vehicle')
+            ->leftJoin('work_orders as wo', 'wo.request_number', '=', 'sr.request_number')
             ->where('sr.servis_status', 'proses')
+            ->whereNull('wo.wo_number')
             ->orderByDesc('sr.created_at')
+            ->limit(50)
             ->get([
                 'sr.request_number',
                 'sr.complaint',
@@ -72,15 +77,8 @@ class WorkOrderController extends Controller
 
         $itemCatalog = DB::table('items')
             ->orderBy('nama_item')
-            ->get(['code_item', 'nama_item', 'satuan_item', 'is_serialized'])
-            ->map(function (object $item): object {
-                $item->serials = (bool) $item->is_serialized
-                    ? DB::table('item_units')->where('code_item', $item->code_item)->where('status', 'available')
-                        ->orderBy('serial_number')->pluck('serial_number')->all()
-                    : [];
-
-                return $item;
-            });
+            ->limit(200)
+            ->get(['code_item', 'nama_item', 'satuan_item', 'is_serialized']);
 
         $editWorkOrder = old('editing_wo_number')
             ? DB::table('work_orders')
@@ -108,6 +106,23 @@ class WorkOrderController extends Controller
             'rejectedWorkOrderItems',
             'search',
         ));
+    }
+
+    public function itemSerials(string $item)
+    {
+        abort_unless(auth()->user()->can('work-orders.view') || auth()->user()->can('work-orders.create'), 403);
+
+        $exists = DB::table('items')->where('code_item', $item)->where('is_serialized', true)->exists();
+        abort_if(! $exists, 404);
+
+        $serials = DB::table('item_units')
+            ->where('code_item', $item)
+            ->where('status', 'available')
+            ->orderBy('serial_number')
+            ->limit(500)
+            ->pluck('serial_number');
+
+        return response()->json(['serials' => $serials]);
     }
 
     public function serviceRequestDetails(string $serviceRequest)
@@ -143,91 +158,92 @@ class WorkOrderController extends Controller
             'attachments.*' => ['file', 'max:10240', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx'],
         ]);
         $workOrderNumber = $this->newWorkOrderNumber();
+        $staged = $this->stageAttachments($request);
 
-        DB::transaction(function () use ($validated, $workOrderNumber): void {
-            $serviceRequest = DB::table('service_requests')
-                ->where('request_number', $validated['request_number'])
-                ->lockForUpdate()
-                ->first();
+        try {
+            DB::transaction(function () use ($validated, $workOrderNumber): void {
+                $serviceRequest = DB::table('service_requests')
+                    ->where('request_number', $validated['request_number'])
+                    ->lockForUpdate()
+                    ->first();
 
-            if ($serviceRequest === null
-                || $serviceRequest->servis_status !== 'proses') {
-                $this->fail('request_number', 'Catatan servis harus masih dalam proses.');
-            }
-
-            $codes = collect($validated['items'])->pluck('code_item')->unique()->values();
-            $items = DB::table('items')->whereIn('code_item', $codes)->lockForUpdate()->get()->keyBy('code_item');
-            $serials = [];
-            $nonSerializedCodes = [];
-            $workOrderItems = [];
-            $date = Carbon::createFromFormat('Y-m-d', $validated['tanggal_pengajuan'])->startOfDay();
-
-            foreach ($validated['items'] as $lineNumber => $line) {
-                $item = $items->get($line['code_item']);
-                if ($item === null) {
-                    $this->fail("items.{$lineNumber}.code_item", 'Suku cadang tidak ditemukan.');
+                if ($serviceRequest === null
+                    || $serviceRequest->servis_status !== 'proses') {
+                    $this->fail('request_number', 'Catatan servis harus masih dalam proses.');
                 }
 
-                $serialized = (bool) $item->is_serialized;
-                $serial = $line['serial_number'] ?? null;
-                $quantity = (int) $line['quantity'];
-                if ($serialized) {
-                    if (! $serial || $quantity !== 1 || in_array($serial, $serials, true)) {
-                        $this->fail("items.{$lineNumber}.serial_number", 'Pilih nomor seri unik dan gunakan quantity 1 untuk item berseri.');
+                $codes = collect($validated['items'])->pluck('code_item')->unique()->values();
+                $items = DB::table('items')->whereIn('code_item', $codes)->lockForUpdate()->get()->keyBy('code_item');
+                $serials = [];
+                $nonSerializedCodes = [];
+                $workOrderItems = [];
+                $date = Carbon::createFromFormat('Y-m-d', $validated['tanggal_pengajuan'])->startOfDay();
+
+                foreach ($validated['items'] as $lineNumber => $line) {
+                    $item = $items->get($line['code_item']);
+                    if ($item === null) {
+                        $this->fail("items.{$lineNumber}.code_item", 'Suku cadang tidak ditemukan.');
                     }
-                    $unit = DB::table('item_units')->where('serial_number', $serial)
-                        ->where('code_item', $item->code_item)->where('status', 'available')
-                        ->lockForUpdate()->first();
-                    if ($unit === null) {
-                        $this->fail("items.{$lineNumber}.serial_number", 'Nomor seri tidak tersedia untuk item yang dipilih.');
+
+                    $serialized = (bool) $item->is_serialized;
+                    $serial = $line['serial_number'] ?? null;
+                    $quantity = (int) $line['quantity'];
+                    if ($serialized) {
+                        if (! $serial || $quantity !== 1 || in_array($serial, $serials, true)) {
+                            $this->fail("items.{$lineNumber}.serial_number", 'Pilih nomor seri unik dan gunakan quantity 1 untuk item berseri.');
+                        }
+                        $unit = DB::table('item_units')->where('serial_number', $serial)
+                            ->where('code_item', $item->code_item)->where('status', 'available')
+                            ->lockForUpdate()->first();
+                        if ($unit === null) {
+                            $this->fail("items.{$lineNumber}.serial_number", 'Nomor seri tidak tersedia untuk item yang dipilih.');
+                        }
+                        $serials[] = $serial;
+                    } else {
+                        if ($serial !== null && $serial !== '') {
+                            $this->fail("items.{$lineNumber}.serial_number", 'Item tanpa nomor seri tidak menerima pilihan nomor seri.');
+                        }
+                        if (in_array($item->code_item, $nonSerializedCodes, true)) {
+                            $this->fail("items.{$lineNumber}.code_item", 'Gabungkan quantity item tanpa nomor seri dalam satu baris.');
+                        }
+                        $nonSerializedCodes[] = $item->code_item;
                     }
-                    $serials[] = $serial;
-                } else {
-                    if ($serial !== null && $serial !== '') {
-                        $this->fail("items.{$lineNumber}.serial_number", 'Item tanpa nomor seri tidak menerima pilihan nomor seri.');
-                    }
-                    if (in_array($item->code_item, $nonSerializedCodes, true)) {
-                        $this->fail("items.{$lineNumber}.code_item", 'Gabungkan quantity item tanpa nomor seri dalam satu baris.');
-                    }
-                    $nonSerializedCodes[] = $item->code_item;
+
+                    $workOrderItems[] = [
+                        'wo_number' => $workOrderNumber,
+                        'code_item' => $item->code_item,
+                        'serial_number' => $serialized ? $serial : null,
+                        'quantity' => $quantity,
+                    ];
                 }
 
-                $workOrderItems[] = [
+                DB::table('work_orders')->insert([
                     'wo_number' => $workOrderNumber,
-                    'code_item' => $item->code_item,
-                    'serial_number' => $serialized ? $serial : null,
-                    'quantity' => $quantity,
-                ];
-            }
+                    'request_number' => $validated['request_number'],
+                    'wo_status_approval' => 'submitted',
+                    'wo_status' => 'proccessed',
+                    'created_at' => $date,
+                    'updated_at' => now(),
+                ]);
 
-            DB::table('work_orders')->insert([
-                'wo_number' => $workOrderNumber,
-                'request_number' => $validated['request_number'],
-                'wo_status_approval' => 'submitted',
-                'wo_status' => 'proccessed',
-                'created_at' => $date,
-                'updated_at' => now(),
-            ]);
+                DB::table('work_order_items')->insert($workOrderItems);
+                if ($serials !== []) {
+                    DB::table('item_units')->whereIn('serial_number', $serials)->where('status', 'available')
+                        ->update(['status' => 'reserved']);
+                }
+            });
 
-            DB::table('work_order_items')->insert($workOrderItems);
-            if ($serials !== []) {
-                DB::table('item_units')->whereIn('serial_number', $serials)->where('status', 'available')
-                    ->update(['status' => 'reserved']);
-            }
-        });
+            $this->persistStagedAttachments($staged, $workOrderNumber);
+        } catch (\Throwable $exception) {
+            $this->discardStagedAttachments($staged);
 
-        foreach ($request->file('attachments', []) as $attachment) {
-            $path = $attachment->store('work-orders/'.$workOrderNumber);
-            DB::table('attachments')->insert([
-                'wo_number' => $workOrderNumber,
-                'file_path' => $path,
-            ]);
+            throw $exception;
         }
 
         return redirect()->route('work_orders.index')->with('success', "Work order {$workOrderNumber} berhasil dibuat dan dikirim ke menu approval.");
     }
 
-    public function update(Request $request, string $workOrder): RedirectResponse
+    public function update(Request $request, string $workOrder, CompleteWorkOrderService $completionService): RedirectResponse
     {
         abort_unless($request->user()->can('work-orders.update'), 403);
         if ($request->boolean('resubmit')) {
@@ -236,35 +252,22 @@ class WorkOrderController extends Controller
 
         $validated = $request->validate([
             'status' => ['required', Rule::in(['in_progress', 'completed'])],
+            'mechanic_name' => ['nullable', 'integer', Rule::exists('mechanics', 'id_mechanic')],
+            'started_at' => ['nullable', 'date'],
         ]);
 
-        DB::transaction(function () use ($workOrder, $validated): void {
-            $locked = DB::table('work_orders')
-                ->where('wo_number', $workOrder)
-                ->lockForUpdate()
-                ->first();
-            abort_if($locked === null, 404);
-            if ($locked->wo_status_approval !== 'approved') {
-                $this->fail('status', 'Work order hanya dapat diselesaikan setelah disetujui.');
-            }
-            if ($locked->wo_status === 'finished' && $validated['status'] !== 'completed') {
-                abort(403, 'Work order yang sudah selesai tidak dapat dibuka kembali.');
-            }
-
-            $newStatus = $validated['status'] === 'completed' ? 'finished' : 'proccessed';
-            DB::table('work_orders')->where('wo_number', $workOrder)->update([
-                'wo_status' => $newStatus,
-                'updated_at' => now(),
-            ]);
-
-            if ($newStatus === 'finished') {
-                StockMovementController::recordWorkOrderUsage($workOrder);
-                DB::table('service_requests')->where('request_number', $locked->request_number)->update([
-                    'servis_status' => 'selesai',
-                    'updated_at' => now(),
-                ]);
-            }
-        });
+        if ($validated['status'] === 'completed') {
+            $completionService->complete($workOrder, $validated, (int) $request->user()->getAuthIdentifier());
+        } else {
+            DB::transaction(function () use ($workOrder): void {
+                $locked = DB::table('work_orders')->where('wo_number', $workOrder)->lockForUpdate()->first();
+                abort_if($locked === null, 404);
+                if ($locked->wo_status_approval !== 'approved') {
+                    $this->fail('status', 'Work order hanya dapat diperbarui setelah disetujui.');
+                }
+                abort_if($locked->wo_status === 'finished', 403, 'Work order yang sudah selesai tidak dapat dibuka kembali.');
+            });
+        }
 
         return redirect()->route('work_orders.index')->with('success', "Work order {$workOrder} berhasil diperbarui.");
     }
@@ -359,11 +362,14 @@ class WorkOrderController extends Controller
             ]);
         });
 
-        foreach ($request->file('attachments', []) as $attachment) {
-            DB::table('attachments')->insert([
-                'wo_number' => $workOrder,
-                'file_path' => $attachment->store('work-orders/'.$workOrder),
-            ]);
+        $staged = $this->stageAttachments($request);
+
+        try {
+            $this->persistStagedAttachments($staged, $workOrder);
+        } catch (\Throwable $exception) {
+            $this->discardStagedAttachments($staged);
+
+            throw $exception;
         }
 
         return redirect()->route('work_orders.index')->with('success', "Work order {$workOrder} berhasil diperbarui dan diajukan ulang untuk approval.");
@@ -382,6 +388,13 @@ class WorkOrderController extends Controller
                 $this->fail('work_order', 'Work order selesai tidak dapat dihapus.');
             }
 
+            $hasApprovalHistory = DB::getSchemaBuilder()->hasTable('approval')
+                && DB::table('approval')->where('wo_number', $workOrder)->exists();
+
+            if ($current->wo_status_approval !== 'draft' || $hasApprovalHistory) {
+                $this->fail('work_order', 'Hanya draft yang belum pernah diajukan yang dapat dihapus.');
+            }
+
             if (DB::table('stock_movements')->where('wo_number', $workOrder)->exists()) {
                 $this->fail('work_order', 'Work order dengan riwayat pergerakan stok tidak dapat dihapus.');
             }
@@ -394,10 +407,6 @@ class WorkOrderController extends Controller
 
             if (DB::getSchemaBuilder()->hasTable('attachments')) {
                 DB::table('attachments')->where('wo_number', $workOrder)->delete();
-            }
-
-            if (DB::getSchemaBuilder()->hasTable('approval')) {
-                DB::table('approval')->where('wo_number', $workOrder)->delete();
             }
 
             DB::table('work_orders')->where('wo_number', $workOrder)->delete();
@@ -420,4 +429,86 @@ class WorkOrderController extends Controller
         throw ValidationException::withMessages([$field => $message]);
     }
 
+    /**
+     * Move uploaded attachments into a temporary staging location so the
+     * database transaction and file persistence can be reconciled.
+     *
+     * @return list<array{file: UploadedFile, staged_path: string}>
+     */
+    private function stageAttachments(Request $request): array
+    {
+        $attachments = $request->file('attachments', []);
+        if ($attachments === []) {
+            return [];
+        }
+
+        $totalBytes = 0;
+        $staged = [];
+
+        try {
+            foreach ($attachments as $attachment) {
+                $totalBytes += $attachment->getSize();
+                if ($totalBytes > 30 * 1024 * 1024) {
+                    throw ValidationException::withMessages([
+                        'attachments' => 'Total ukuran lampiran maksimal 30 MB.',
+                    ]);
+                }
+
+                $staged[] = [
+                    'file' => $attachment,
+                    'staged_path' => $attachment->store('staging/work-orders'),
+                ];
+            }
+        } catch (\Throwable $exception) {
+            $this->discardStagedAttachments($staged);
+
+            throw $exception;
+        }
+
+        return $staged;
+    }
+
+    /**
+     * @param  list<array{file: UploadedFile, staged_path: string}>  $staged
+     */
+    private function persistStagedAttachments(array $staged, string $workOrderNumber): void
+    {
+        if ($staged === []) {
+            return;
+        }
+
+        $rows = [];
+        $finalPaths = [];
+
+        try {
+            foreach ($staged as $entry) {
+                $finalPath = 'work-orders/'.$workOrderNumber.'/'.basename($entry['staged_path']);
+                Storage::move($entry['staged_path'], $finalPath);
+                $finalPaths[] = $finalPath;
+                $rows[] = [
+                    'wo_number' => $workOrderNumber,
+                    'file_path' => $finalPath,
+                ];
+            }
+
+            DB::table('attachments')->insert($rows);
+        } catch (\Throwable $exception) {
+            foreach ($finalPaths as $finalPath) {
+                Storage::delete($finalPath);
+            }
+            $this->discardStagedAttachments($staged);
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * @param  list<array{file: UploadedFile, staged_path: string}>  $staged
+     */
+    private function discardStagedAttachments(array $staged): void
+    {
+        foreach ($staged as $entry) {
+            Storage::delete($entry['staged_path']);
+        }
+    }
 }

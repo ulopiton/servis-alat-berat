@@ -11,10 +11,12 @@
             </div>
 
             @if (session('success'))
-                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}</div>
+                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}
+                </div>
             @endif
             @if ($errors->item->any())
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->item->first() }}</div>
+                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->item->first() }}
+                </div>
             @endif
 
             <form method="POST" action="{{ route('items.update', $item->code_item) }}"
@@ -38,22 +40,28 @@
                 <section class="mt-5 space-y-5 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                     <div>
                         <h2 class="text-lg font-semibold text-gray-900">Tambah unit serial</h2>
-                        <p class="mt-1 text-sm text-gray-500">Setiap unit yang ditambahkan otomatis menambah stok dan membuat riwayat stok masuk.</p>
+                        <p class="mt-1 text-sm text-gray-500">Setiap unit yang ditambahkan otomatis menambah stok dan
+                            membuat riwayat stok masuk.</p>
                     </div>
                     <form method="POST" action="{{ route('items.units.store', $item->code_item) }}" data-serial-form>
                         @csrf
                         <div class="space-y-3" data-serial-entries>
                             @foreach (old('serials', [[]]) as $index => $serial)
-                                <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_180px_auto]" data-serial-entry>
+                                <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_180px_auto]"
+                                    data-serial-entry>
                                     <div>
-                                        <label for="serial-number-{{ $index }}" class="mb-1 block text-xs font-medium text-gray-700">Nomor serial</label>
-                                        <input id="serial-number-{{ $index }}" name="serials[{{ $index }}][serial_number]"
+                                        <label for="serial-number-{{ $index }}"
+                                            class="mb-1 block text-xs font-medium text-gray-700">Nomor serial</label>
+                                        <input id="serial-number-{{ $index }}"
+                                            name="serials[{{ $index }}][serial_number]"
                                             value="{{ $serial['serial_number'] ?? '' }}" maxlength="30" required
                                             class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900">
                                     </div>
                                     <div>
-                                        <label for="serial-year-{{ $index }}" class="mb-1 block text-xs font-medium text-gray-700">Tahun produksi</label>
-                                        <input id="serial-year-{{ $index }}" name="serials[{{ $index }}][tahun_produksi]"
+                                        <label for="serial-year-{{ $index }}"
+                                            class="mb-1 block text-xs font-medium text-gray-700">Tahun produksi</label>
+                                        <input id="serial-year-{{ $index }}"
+                                            name="serials[{{ $index }}][tahun_produksi]"
                                             value="{{ $serial['tahun_produksi'] ?? '' }}" type="number" min="1900"
                                             max="{{ now()->year + 1 }}" required
                                             class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900">
@@ -68,12 +76,14 @@
                         <template data-serial-row-template>
                             <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_180px_auto]" data-serial-entry>
                                 <div>
-                                    <label class="mb-1 block text-xs font-medium text-gray-700" data-serial-label>Nomor serial</label>
+                                    <label class="mb-1 block text-xs font-medium text-gray-700" data-serial-label>Nomor
+                                        serial</label>
                                     <input name="serials[__INDEX__][serial_number]" maxlength="30" required
                                         class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900">
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-xs font-medium text-gray-700" data-year-label>Tahun produksi</label>
+                                    <label class="mb-1 block text-xs font-medium text-gray-700" data-year-label>Tahun
+                                        produksi</label>
                                     <input name="serials[__INDEX__][tahun_produksi]" type="number" min="1900"
                                         max="{{ now()->year + 1 }}" required
                                         class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900">
@@ -124,7 +134,10 @@
                                             <td class="px-4 py-3">{{ ucfirst($unit->status) }}</td>
                                         </tr>
                                     @empty
-                                        <tr><td colspan="3" class="px-4 py-5 text-center text-gray-500">Belum ada unit serial.</td></tr>
+                                        <tr>
+                                            <td colspan="3" class="px-4 py-5 text-center text-gray-500">Belum ada unit
+                                                serial.</td>
+                                        </tr>
                                     @endforelse
                                 </tbody>
                             </table>

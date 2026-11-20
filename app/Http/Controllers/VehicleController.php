@@ -18,7 +18,7 @@ class VehicleController extends Controller
         $search = trim((string) $request->query('search', ''));
 
         $vehicles = DB::table('vehicles')
-            ->join('drivers', 'drivers.id_driver', '=', 'vehicles.id_driver')
+            ->leftJoin('drivers', 'drivers.id_driver', '=', 'vehicles.id_driver')
             ->select('vehicles.id_vehicle', 'vehicles.plat_kendaraan', 'vehicles.nomor_body', 'vehicles.merek_kendaraan', 'vehicles.id_driver', 'drivers.nama_driver')
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
@@ -32,7 +32,9 @@ class VehicleController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        $drivers = $this->activeDrivers();
+        $drivers = $this->driversForAssignments(
+            $vehicles->getCollection()->pluck('id_driver')->filter()->all(),
+        );
 
         return view('vehicles.index', compact('vehicles', 'search', 'drivers'));
     }
@@ -40,6 +42,7 @@ class VehicleController extends Controller
     public function create(): View
     {
         abort_unless(auth()->user()->can('vehicles.create'), 403);
+
         return view('vehicles.create', ['drivers' => $this->activeDrivers()]);
     }
 
@@ -56,7 +59,7 @@ class VehicleController extends Controller
             'plat_kendaraan' => ['required', 'string', 'max:11', $this->uniqueLicensePlateRule()],
             'nomor_body' => ['required', 'string', 'max:11', 'unique:vehicles,nomor_body'],
             'merek_kendaraan' => ['required', 'string', 'max:255'],
-            'id_driver' => ['required', 'integer', Rule::exists('drivers', 'id_driver')->where('is_active', true)],
+            'id_driver' => ['nullable', 'integer', Rule::exists('drivers', 'id_driver')->where('is_active', true)],
         ]);
 
         DB::transaction(function () use ($validated): void {
@@ -81,7 +84,10 @@ class VehicleController extends Controller
 
         abort_if($vehicle === null, 404);
 
-        return view('vehicles.edit', ['vehicle' => $vehicle, 'drivers' => $this->activeDrivers()]);
+        return view('vehicles.edit', [
+            'vehicle' => $vehicle,
+            'drivers' => $this->driversForAssignments([$vehicle->id_driver]),
+        ]);
     }
 
     public function update(Request $request, int $vehicle): RedirectResponse
@@ -107,7 +113,25 @@ class VehicleController extends Controller
                 Rule::unique('vehicles', 'nomor_body')->ignore($vehicle, 'id_vehicle'),
             ],
             'merek_kendaraan' => ['required', 'string', 'max:255'],
-            'id_driver' => ['required', 'integer', Rule::exists('drivers', 'id_driver')->where('is_active', true)],
+            'id_driver' => [
+                'nullable',
+                'integer',
+                function (string $attribute, mixed $value, Closure $fail) use ($vehicle): void {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+
+                    $driver = DB::table('drivers')->where('id_driver', $value)->first(['id_driver', 'is_active']);
+                    $isCurrentAssignment = DB::table('vehicles')
+                        ->where('id_vehicle', $vehicle)
+                        ->where('id_driver', $value)
+                        ->exists();
+
+                    if ($driver === null || (! $driver->is_active && ! $isCurrentAssignment)) {
+                        $fail('Pilih driver aktif atau kosongkan penugasan driver.');
+                    }
+                },
+            ],
         ]);
 
         DB::transaction(function () use ($vehicle, $validated): void {
@@ -132,8 +156,12 @@ class VehicleController extends Controller
             $current = DB::table('vehicles')
                 ->where('id_vehicle', $vehicle)
                 ->lockForUpdate()
-                ->first(['id_vehicle']);
+                ->first(['id_vehicle', 'id_driver']);
             abort_if($current === null, 404);
+
+            if ($current->id_driver !== null) {
+                return false;
+            }
 
             if (
                 Schema::hasTable('service_requests')
@@ -147,7 +175,13 @@ class VehicleController extends Controller
             return true;
         });
 
-        if (!$deleted) {
+        if (! $deleted) {
+            $hasDriver = DB::table('vehicles')->where('id_vehicle', $vehicle)->whereNotNull('id_driver')->exists();
+            if ($hasDriver) {
+                return redirect()->route('vehicles.index')
+                    ->with('error', 'Kendaraan masih memiliki driver. Edit kendaraan dan pilih “Tidak ditetapkan” sebelum menghapusnya.');
+            }
+
             return redirect()->route('vehicles.index')
                 ->with('error', 'Kendaraan tidak dapat dihapus karena sudah digunakan pada pengajuan servis.');
         }
@@ -163,7 +197,7 @@ class VehicleController extends Controller
         if (preg_match('/^([A-Z]{1,2})(\d{1,4})([A-Z]{0,3})$/', $unformatted, $matches)) {
             return trim(implode(' ', array_filter(
                 [$matches[1], $matches[2], $matches[3]],
-                fn(string $part): bool => $part !== '',
+                fn (string $part): bool => $part !== '',
             )));
         }
 
@@ -172,7 +206,21 @@ class VehicleController extends Controller
 
     private function activeDrivers(): object
     {
-        return DB::table('drivers')->where('is_active', true)->orderBy('nama_driver')->get(['id_driver', 'nama_driver']);
+        return DB::table('drivers')->where('is_active', true)->orderBy('nama_driver')
+            ->get(['id_driver', 'nama_driver', 'is_active']);
+    }
+
+    private function driversForAssignments(array $driverIds): object
+    {
+        return DB::table('drivers')
+            ->where(function ($query) use ($driverIds): void {
+                $query->where('is_active', true);
+                if ($driverIds !== []) {
+                    $query->orWhereIn('id_driver', $driverIds);
+                }
+            })
+            ->orderBy('nama_driver')
+            ->get(['id_driver', 'nama_driver', 'is_active']);
     }
 
     private function uniqueLicensePlateRule(?int $ignoreVehicle = null): Closure

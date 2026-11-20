@@ -4,7 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     /**
      * Run the migrations.
      */
@@ -15,7 +16,7 @@ return new class extends Migration {
             $table->string('plat_kendaraan', 11)->unique();
             $table->string('nomor_body', 11)->unique();
             $table->string('merek_kendaraan');
-            $table->unsignedBigInteger('id_driver');
+            $table->unsignedBigInteger('id_driver')->nullable();
 
             // driver: nama driver
             $table->foreign('id_driver', 'fk_vehicle_driver')

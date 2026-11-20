@@ -290,6 +290,9 @@ class ItemController extends Controller
 
         if ($units !== []) {
             DB::table('item_units')->insert($units);
+            DB::table('items')->where('code_item', $codeItem)->increment('stock', count($units), [
+                'updated_at' => now(),
+            ]);
         }
     }
 }

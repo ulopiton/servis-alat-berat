@@ -1,10 +1,11 @@
 <?php
 
-use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ApprovalController;
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\ItemController;
+use App\Http\Controllers\MasterdataImportController;
 use App\Http\Controllers\MechanicController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ServiceRequestController;
@@ -18,18 +19,23 @@ Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login.store');
     Route::get('/setup', [AuthController::class, 'showSetup'])->name('setup');
-    Route::post('/setup', [AuthController::class, 'setup'])->name('setup.store');
+    Route::post('/setup', [AuthController::class, 'setup'])->middleware('throttle:3,1')->name('setup.store');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
 Route::middleware('auth')->group(function () {
+    Route::post('/api/masterdata/{entity}/import', [MasterdataImportController::class, 'store'])
+        ->middleware('permission:vehicles.create|items.create|mechanics.create|drivers.create')
+        ->name('masterdata.import');
     Route::get('/', fn () => redirect()->route('dashboard'))->name('home');
     Route::get('/dashboard', DashboardController::class)->middleware('permission:dashboard.view')->name('dashboard');
     Route::get('/pengajuan', [ServiceRequestController::class, 'index'])->middleware('permission:service-requests.view')->name('pengajuan');
     Route::get('/stock', [StockMovementController::class, 'index'])->middleware('permission:stock-movements.view')->name('stock');
     Route::get('/stock/movements', [StockMovementController::class, 'index'])->middleware('permission:stock-movements.view')->name('stock-movements.index');
     Route::get('/stock/returns', [StockMovementController::class, 'returns'])->middleware('permission:stock-movements.view')->name('stock-returns.index');
+    Route::get('/stock/returns/work-orders/{workOrder}/items', [StockMovementController::class, 'returnableItems'])
+        ->middleware('permission:stock-movements.view')->name('stock-returns.work-order-items');
     Route::post('/stock/returns', [StockMovementController::class, 'storeReturn'])->middleware('permission:stock-movements.create')->name('stock-returns.store');
 
     Route::get('/reports', [ReportController::class, 'index'])->middleware('permission:reports.view')->name('reports.index');
@@ -51,7 +57,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/pengajuan/{serviceRequest}/edit', [ServiceRequestController::class, 'edit'])->middleware('permission:service-requests.update')->name('pengajuan.edit');
     Route::put('/pengajuan/{serviceRequest}', [ServiceRequestController::class, 'update'])->middleware('permission:service-requests.update')->name('pengajuan.update');
     Route::delete('/pengajuan/{serviceRequest}', [ServiceRequestController::class, 'destroy'])->middleware('permission:service-requests.delete')->name('pengajuan.destroy');
-    Route::get('/pengajuan/{serviceRequest}', [ServiceRequestController::class, 'show'])->name('pengajuan.show');
+    Route::get('/pengajuan/{serviceRequest}', [ServiceRequestController::class, 'show'])->middleware('permission:service-requests.view')->name('pengajuan.show');
 
     Route::get('/work-orders', [WorkOrderController::class, 'index'])->middleware('permission:work-orders.view')->name('work_orders.index');
     Route::post('/work-orders', [WorkOrderController::class, 'store'])->middleware('permission:work-orders.create')->name('work_orders.store');
@@ -59,6 +65,8 @@ Route::middleware('auth')->group(function () {
     Route::delete('/work-orders/{work_order}', [WorkOrderController::class, 'destroy'])->middleware('permission:work-orders.delete')->name('work_orders.destroy');
     Route::get('/work-orders/service-requests/{serviceRequest}/details', [WorkOrderController::class, 'serviceRequestDetails'])
         ->middleware('permission:work-orders.create')->name('work_orders.service-request-details');
+    Route::get('/work-orders/items/{item}/serials', [WorkOrderController::class, 'itemSerials'])
+        ->middleware('permission:work-orders.create')->name('work_orders.item-serials');
     Route::get('/approvals', [ApprovalController::class, 'index'])->middleware('permission:approvals.view')->name('approvals.index');
     Route::post('/approvals/{workOrder}/decision', [ApprovalController::class, 'decide'])
         ->middleware('permission:approvals.approve')->name('approvals.decide');

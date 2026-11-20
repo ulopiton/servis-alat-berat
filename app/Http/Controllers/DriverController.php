@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -66,14 +65,33 @@ class DriverController extends Controller
     public function destroy(Request $request, int $driver): RedirectResponse
     {
         abort_unless($request->user()->can('drivers.delete'), 403);
-        abort_unless(DB::table('drivers')->where('id_driver', $driver)->exists(), 404);
+        $result = DB::transaction(function () use ($driver): array {
+            $record = DB::table('drivers')->where('id_driver', $driver)->lockForUpdate()->first(['id_driver', 'is_active']);
+            abort_if($record === null, 404);
 
-        if (Schema::hasTable('vehicles') && DB::table('vehicles')->where('id_driver', $driver)->exists()) {
-            return redirect()->route('drivers.index')->with('error', 'Driver tidak dapat dihapus karena masih dipakai kendaraan.');
+            if ($record->is_active) {
+                return ['deleted' => false, 'unassigned_vehicles' => 0];
+            }
+
+            $unassignedVehicles = DB::table('vehicles')
+                ->where('id_driver', $driver)
+                ->update(['id_driver' => null]);
+
+            DB::table('drivers')->where('id_driver', $driver)->delete();
+
+            return ['deleted' => true, 'unassigned_vehicles' => $unassignedVehicles];
+        });
+
+        if (! $result['deleted']) {
+            return redirect()->route('drivers.index')
+                ->with('error', 'Driver masih aktif. Nonaktifkan driver terlebih dahulu sebelum menghapusnya.');
         }
 
-        DB::table('drivers')->where('id_driver', $driver)->delete();
+        $message = 'Driver berhasil dihapus.';
+        if ($result['unassigned_vehicles'] > 0) {
+            $message .= " {$result['unassigned_vehicles']} kendaraan kini tidak memiliki driver.";
+        }
 
-        return redirect()->route('drivers.index')->with('success', 'Driver berhasil dihapus.');
+        return redirect()->route('drivers.index')->with('success', $message);
     }
 }

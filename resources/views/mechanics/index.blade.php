@@ -10,10 +10,21 @@
                     <h1 class="text-2xl font-semibold text-gray-900">Manajemen Mekanik</h1>
                     <p class="mt-1 text-sm text-gray-500">Kelola data mekanik.</p>
                 </div>
-                <button type="button" data-modal-open="create-mechanic-modal"
-                    class="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
-                    Tambah mekanik
-                </button>
+                @can('mechanics.create')
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" data-modal-open="create-mechanic-modal"
+                            class="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
+                            Tambah mekanik
+                        </button>
+                        <x-masterdata-import-modal entity="mechanics" title="Mekanik"
+                            endpoint="{{ route('masterdata.import', 'mechanics') }}"
+                            :columns="[
+                                ['key' => 'mechanic_name', 'label' => 'Nama', 'aliases' => ['Nama Mekanik'], 'required' => true, 'type' => 'string', 'example' => 'Eko Tri Kurniawan'],
+                                ['key' => 'mechanic_nik', 'label' => 'NIK', 'required' => true, 'type' => 'string', 'example' => '1671010405893897'],
+                                ['key' => 'is_active', 'label' => 'Status', 'aliases' => ['Aktif'], 'required' => false, 'type' => 'boolean', 'example' => 'Aktif'],
+                            ]" />
+                    </div>
+                @endcan
             </div>
 
             @if (session('success'))
@@ -31,6 +42,7 @@
                 <div class="border-b border-gray-200 p-4">
                     <form method="GET" action="{{ route('mechanics.index') }}" class="flex max-w-lg gap-2">
                         <label for="search" class="sr-only">Cari mekanik</label>
+                        <x-icon name="search" class="w-8 h-10 stroke-1 fill-gray-500"/>
                         <input id="search" name="search" type="search" value="{{ $search }}"
                             placeholder="Cari nama atau NIK mekanik"
                             class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
@@ -48,6 +60,7 @@
                                 <th scope="col" class="px-6 py-3">No.</th>
                                 <th scope="col" class="px-6 py-3">Nama mekanik</th>
                                 <th scope="col" class="px-6 py-3">NIK</th>
+                                <th scope="col" class="px-6 py-3">Status</th>
                                 @if (auth()->user()->can('mechanics.update') || auth()->user()->can('mechanics.delete'))
                                     <th scope="col" class="px-6 py-3 text-right">Aksi</th>
                                 @endif
@@ -59,6 +72,11 @@
                                     <td class="px-6 py-4">{{ $mechanics->firstItem() + $loop->index }}</td>
                                     <td class="px-6 py-4 font-medium text-gray-900">{{ $mechanic->mechanic_name }}</td>
                                     <td class="px-6 py-4">{{ $mechanic->mechanic_nik ?: '-' }}</td>
+                                    <td class="px-6 py-4">
+                                        <span class="rounded-full px-2.5 py-1 text-xs font-medium {{ $mechanic->is_active ? 'bg-teal-50 text-teal-700' : 'bg-gray-100 text-gray-600' }}">
+                                            {{ $mechanic->is_active ? 'Aktif' : 'Nonaktif' }}
+                                        </span>
+                                    </td>
                                     @if (auth()->user()->can('mechanics.update') || auth()->user()->can('mechanics.delete'))
                                         <td class="px-6 py-4">
                                             <div class="flex justify-end gap-3">
@@ -88,7 +106,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ auth()->user()->can('mechanics.update') || auth()->user()->can('mechanics.delete') ? 4 : 3 }}" class="px-6 py-10 text-center text-gray-500">
+                                    <td colspan="{{ auth()->user()->can('mechanics.update') || auth()->user()->can('mechanics.delete') ? 5 : 4 }}" class="px-6 py-10 text-center text-gray-500">
                                         Belum ada mekanik yang cocok.
                                     </td>
                                 </tr>
@@ -181,7 +199,7 @@
                 if (form.dataset.resetToEmpty === 'true') {
                     form.querySelectorAll('input:not([type="hidden"])').forEach((input) => {
                         if (input.type === 'checkbox' || input.type === 'radio') {
-                            input.checked = false;
+                            input.checked = input.name === 'is_active';
                         } else {
                             input.value = '';
                         }
@@ -195,6 +213,9 @@
                 } else {
                     form.querySelectorAll('[data-original-value]').forEach((field) => {
                         field.value = field.dataset.originalValue;
+                    });
+                    form.querySelectorAll('[data-original-checked]').forEach((field) => {
+                        field.checked = field.dataset.originalChecked === 'true';
                     });
                 }
                 form.querySelectorAll('[data-validation-error]').forEach((message) => {

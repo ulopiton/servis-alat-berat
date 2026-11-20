@@ -24,7 +24,6 @@
                     'code' => $item->code_item,
                     'name' => $item->nama_item,
                     'serialized' => (bool) $item->is_serialized,
-                    'serials' => $item->serials,
                 ],
             )
             ->values();
@@ -272,13 +271,13 @@
                                     @endforeach
                                 </select>
                                 <select name="items[{{ $rowIndex }}][serial_number]" data-item-serial
+                                    data-serial-url="{{ route('work_orders.item-serials', '__ITEM__') }}"
                                     @if (!$selectedCatalogItem?->is_serialized) hidden @endif
                                     class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
                                     <option value="">Pilih nomor seri</option>
-                                    @foreach ($selectedCatalogItem->serials ?? [] as $serial)
-                                        <option value="{{ $serial }}" @selected(($oldItem['serial_number'] ?? '') === $serial)>
-                                            {{ $serial }}</option>
-                                    @endforeach
+                                    @if ($selectedCatalogItem?->is_serialized && ($oldItem['serial_number'] ?? '') !== '')
+                                        <option value="{{ $oldItem['serial_number'] }}" selected>{{ $oldItem['serial_number'] }}</option>
+                                    @endif
                                 </select>
                                 <input name="items[{{ $rowIndex }}][quantity]" data-item-quantity type="number"
                                     min="1" value="{{ $oldItem['quantity'] ?? 1 }}" required
@@ -388,17 +387,41 @@
                 const quantity = row.querySelector('[data-item-quantity]');
                 const previousSerial = serial.value;
                 const selected = code.selectedOptions[0];
-                const item = itemCatalog.find((entry) => entry.code === code.value);
                 const serialized = selected?.dataset.serialized === '1';
                 serial.replaceChildren(new Option('Pilih nomor seri', ''));
-                (item?.serials || []).forEach((number) => serial.add(new Option(number, number, false, number ===
-                    previousSerial)));
                 serial.hidden = !serialized;
                 serial.required = serialized;
                 quantity.hidden = serialized;
                 quantity.required = !serialized;
                 if (serialized) quantity.value = '1';
                 if (!serialized) serial.value = '';
+                serial.dataset.currentItem = serialized ? code.value : '';
+                if (serialized && code.value) loadSerials(code.value, serial, previousSerial);
+            };
+
+            const serialCache = new Map();
+            const loadSerials = async (itemCode, serialSelect, previousSerial) => {
+                if (!itemCode) return;
+                let serials;
+                if (serialCache.has(itemCode)) {
+                    serials = serialCache.get(itemCode);
+                } else {
+                    try {
+                        const url = serialSelect.dataset.serialUrl.replace('__ITEM__', encodeURIComponent(itemCode));
+                        const response = await fetch(url, {
+                            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                        });
+                        if (!response.ok) throw new Error('Gagal mengambil nomor seri.');
+                        serials = (await response.json()).serials || [];
+                        serialCache.set(itemCode, serials);
+                    } catch (error) {
+                        window.alert(error.message);
+                        return;
+                    }
+                }
+                if (serialSelect.dataset.currentItem !== itemCode) return;
+                serialSelect.replaceChildren(new Option('Pilih nomor seri', ''));
+                serials.forEach((number) => serialSelect.add(new Option(number, number, false, number === previousSerial)));
             };
 
             const attachItemRow = (row) => {
@@ -445,6 +468,7 @@
                 });
                 const serial = document.createElement('select');
                 serial.dataset.itemSerial = '';
+                serial.dataset.serialUrl = '{{ route('work_orders.item-serials', '__ITEM__') }}';
                 serial.className = 'rounded-lg border border-gray-300 px-3 py-2 text-sm';
                 serial.hidden = true;
                 serial.add(new Option('Pilih nomor seri', ''));

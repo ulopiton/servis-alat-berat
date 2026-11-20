@@ -2,15 +2,15 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\User;
+use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 class RolePermissionSeeder extends Seeder
 {
-    private const MATRIX = [
+    public const MATRIX = [
         'dashboard' => ['view'],
         'service-requests' => ['view', 'create', 'update', 'submit', 'delete'],
         'approvals' => ['view', 'approve'],

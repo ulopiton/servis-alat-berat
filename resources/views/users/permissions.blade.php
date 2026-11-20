@@ -48,7 +48,8 @@
             </div>
 
             @if (session('success'))
-                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}</div>
+                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}
+                </div>
             @endif
 
             @foreach ($roles as $role)
@@ -60,7 +61,8 @@
                         <h2 class="text-lg font-semibold text-gray-900">
                             {{ ['super_admin' => 'Super Admin', 'admin' => 'Admin', 'accounting' => 'Accounting'][$role->name] ?? ucfirst(str_replace('_', ' ', $role->name)) }}
                         </h2>
-                        <button type="submit" class="rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 focus:outline-none focus:ring-4 focus:ring-teal-200">
+                        <button type="submit"
+                            class="rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 focus:outline-none focus:ring-4 focus:ring-teal-200">
                             Simpan matriks
                         </button>
                     </div>
@@ -74,25 +76,35 @@
                             @endphp
                             @if ($hasSectionPermissions)
                                 <section class="px-5 py-4 sm:px-6">
-                                    <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">{{ $sectionTitle }}</h3>
+                                    <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                        {{ $sectionTitle }}</h3>
                                     <div class="space-y-3">
                                         @foreach ($modules as $module => $moduleLabel)
                                             @if (isset($permissions[$module]))
-                                                <fieldset class="flex flex-col gap-3 rounded-lg bg-gray-50 p-3 sm:flex-row sm:items-center sm:gap-5">
+                                                <fieldset
+                                                    class="flex flex-col gap-3 rounded-lg bg-gray-50 p-3 sm:flex-row sm:items-center sm:gap-5">
                                                     <legend class="sr-only">{{ $moduleLabel }}</legend>
-                                                    <div class="w-full shrink-0 font-medium text-gray-800 sm:w-56">{{ $moduleLabel }}</div>
+                                                    <div class="w-full shrink-0 font-medium text-gray-800 sm:w-56">
+                                                        {{ $moduleLabel }}</div>
                                                     <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
                                                         @foreach ($permissions[$module] as $permission)
                                                             @php
-                                                                $action = \Illuminate\Support\Str::after($permission->name, '.');
-                                                                $locked = $permission->name === 'roles.manage' && $role->name !== 'super_admin';
+                                                                $action = \Illuminate\Support\Str::after(
+                                                                    $permission->name,
+                                                                    '.',
+                                                                );
+                                                                $locked =
+                                                                    $permission->name === 'roles.manage' &&
+                                                                    $role->name !== 'super_admin';
                                                             @endphp
-                                                            <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-gray-700 {{ $locked ? 'cursor-not-allowed opacity-60' : '' }}">
-                                                                <input type="checkbox" name="permissions[]" value="{{ $permission->name }}"
+                                                            <label
+                                                                class="inline-flex cursor-pointer items-center gap-2 text-sm text-gray-700 {{ $locked ? 'cursor-not-allowed opacity-60' : '' }}">
+                                                                <input type="checkbox" name="permissions[]"
+                                                                    value="{{ $permission->name }}"
                                                                     @checked($role->hasPermissionTo($permission))
-                                                                    @disabled($locked)
-                                                                    class="peer sr-only">
-                                                                <span aria-hidden="true" class="relative h-5 w-9 rounded-full bg-gray-300 transition-colors peer-checked:bg-teal-600 peer-focus-visible:outline-none peer-focus-visible:ring-4 peer-focus-visible:ring-teal-200 after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:after:translate-x-4 peer-checked:after:border-white"></span>
+                                                                    @disabled($locked) class="peer sr-only">
+                                                                <span aria-hidden="true"
+                                                                    class="relative h-5 w-9 rounded-full bg-gray-300 transition-colors peer-checked:bg-teal-600 peer-focus-visible:outline-none peer-focus-visible:ring-4 peer-focus-visible:ring-teal-200 after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-transform peer-checked:after:translate-x-4 peer-checked:after:border-white"></span>
                                                                 <span>{{ $actionLabels[$action] ?? ucfirst(str_replace('-', ' ', $action)) }}</span>
                                                             </label>
                                                         @endforeach

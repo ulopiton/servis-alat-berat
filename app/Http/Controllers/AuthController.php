@@ -2,15 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use App\Models\User;
+use Illuminate\View\View;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
-use Illuminate\View\View;
+use Spatie\Permission\PermissionRegistrar;
 
 class AuthController extends Controller
 {
@@ -20,7 +24,9 @@ class AuthController extends Controller
             return redirect()->route('home');
         }
 
-        return view('auth.login');
+        return view('auth.login', [
+            'setupAvailable' => ! $this->superAdminExists(),
+        ]);
     }
 
     public function login(Request $request): RedirectResponse
@@ -40,12 +46,28 @@ class AuthController extends Controller
         }
 
         $user = Auth::user();
-        $role = match ($user->role) {
-            'admin', 'accounting' => $user->role,
-            default => 'super_admin',
-        };
-        if (! $user->hasRole($role)) {
-            $user->syncRoles([$role]);
+
+        if (! in_array($user->role, ['super_admin', 'admin', 'accounting'], true)) {
+            report(new \RuntimeException(sprintf(
+                'Login ditolak: pengguna "%s" memiliki role tak dikenal "%s".',
+                $user->username,
+                $user->role
+            )));
+            Auth::logout();
+            $request->session()->invalidate();
+
+            return back()
+                ->withErrors(['username' => 'Role akun tidak dikenal. Hubungi administrator.'])
+                ->onlyInput('username');
+        }
+
+        if ($user->role === 'super_admin') {
+            if (! $user->hasRole('super_admin')) {
+                $user->syncRoles(['super_admin']);
+            }
+            $this->provisionSuperAdminAccess($user);
+        } elseif (! $user->hasRole($user->role)) {
+            $user->syncRoles([$user->role]);
         }
 
         $request->session()->regenerate();
@@ -55,7 +77,7 @@ class AuthController extends Controller
 
     public function showSetup(): View|RedirectResponse
     {
-        if (DB::table('users')->exists()) {
+        if ($this->superAdminExists()) {
             return redirect()->route('login');
         }
 
@@ -64,35 +86,57 @@ class AuthController extends Controller
 
     public function setup(Request $request): RedirectResponse
     {
+        if ($this->superAdminExists()) {
+            return redirect()->route('login')
+                ->with('status', 'Akun superadmin sudah dibuat. Silakan login.');
+        }
+
         $validated = $request->validate([
             'username' => ['required', 'string', 'max:20', 'unique:users,username'],
             'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed'],
         ]);
 
-        $userId = DB::transaction(function () use ($validated): ?int {
-            $existingUser = DB::table('users')
-                ->orderBy('id_user')
-                ->lockForUpdate()
-                ->first(['id_user']);
+        $lock = Cache::lock('setup:super-admin', 30);
 
-            if ($existingUser !== null) {
-                return null;
-            }
+        try {
+            $lock->block(10);
+        } catch (LockTimeoutException) {
+            return back()
+                ->withErrors(['username' => 'Proses setup sedang berjalan. Coba beberapa saat lagi.'])
+                ->onlyInput('username');
+        }
 
-            $now = now();
-            $userId = DB::table('users')->insertGetId([
-                'username' => $validated['username'],
-                'password' => Hash::make($validated['password']),
-                'role' => 'super_admin',
-                'created_by' => null,
-                'updated_by' => null,
-                'posted_by' => null,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ], 'id_user');
+        try {
+            $userId = DB::transaction(function () use ($validated): ?int {
+                $existingUser = DB::table('users')
+                    ->where('role', 'super_admin')
+                    ->orderBy('id_user')
+                    ->lockForUpdate()
+                    ->first(['id_user']);
 
-            return $userId;
-        }, 3);
+                if ($existingUser !== null) {
+                    return null;
+                }
+
+                $now = now();
+                $userId = DB::table('users')->insertGetId([
+                    'username' => $validated['username'],
+                    'password' => Hash::make($validated['password']),
+                    'role' => 'super_admin',
+                    'created_by' => null,
+                    'updated_by' => null,
+                    'posted_by' => null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ], 'id_user');
+
+                $this->provisionSuperAdminAccess(User::query()->findOrFail($userId));
+
+                return $userId;
+            }, 3);
+        } finally {
+            $lock->release();
+        }
 
         if ($userId === null) {
             return redirect()->route('login')
@@ -100,13 +144,6 @@ class AuthController extends Controller
         }
 
         $user = User::query()->findOrFail($userId);
-        $superAdminRole = Role::findOrCreate('super_admin', 'web');
-        $rolePermission = Permission::query()->where('name', 'roles.manage')->where('guard_name', 'web')->first();
-        if ($rolePermission === null) {
-            return redirect()->route('setup')->withErrors(['username' => 'Jalankan migrasi RBAC sebelum membuat akun super admin.']);
-        }
-        $superAdminRole->givePermissionTo($rolePermission);
-        $user->assignRole($superAdminRole);
         Auth::login($user);
         $request->session()->regenerate();
 
@@ -120,5 +157,24 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    private function superAdminExists(): bool
+    {
+        return DB::table('users')->where('role', 'super_admin')->exists();
+    }
+
+    private function provisionSuperAdminAccess(User $user): void
+    {
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $permissions = collect(RolePermissionSeeder::MATRIX)
+            ->flatMap(fn (array $actions, string $resource) => collect($actions)
+                ->map(fn (string $action) => Permission::findOrCreate("{$resource}.{$action}", 'web')));
+        $superAdminRole = Role::findOrCreate('super_admin', 'web');
+        $superAdminRole->syncPermissions($permissions);
+        $user->syncRoles([$superAdminRole]);
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }

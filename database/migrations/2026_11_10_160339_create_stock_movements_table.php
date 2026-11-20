@@ -4,7 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     /**
      * Run the migrations.
      */
@@ -17,6 +18,7 @@ return new class extends Migration {
             $table->string('serial_number', 30)->nullable(); // Nullable karena ref >?
             $table->enum('quantity_status', ['out', 'returned']); // stock_movement_type ('in', 'out', 'return')
             $table->integer('quantity');
+            $table->string('return_reason', 500)->nullable();
             $table->timestamp('created_at')->useCurrent(); // atau ->nullable()
 
             // Foreign Keys

@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use Symfony\Component\Mime\MimeTypes;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\Mime\MimeTypes;
 
 class ReportController extends Controller
 {
@@ -17,6 +19,7 @@ class ReportController extends Controller
     public function index(): View
     {
         abort_unless(auth()->user()->can('reports.view'), 403);
+
         return view('reports.index');
     }
 
@@ -112,7 +115,7 @@ class ReportController extends Controller
         ))->with('rows', $query);
     }
 
-    public function export(Request $request, string $report, string $format): StreamedResponse|\Illuminate\Http\Response
+    public function export(Request $request, string $report, string $format): StreamedResponse|Response
     {
         abort_unless($request->user()->can('reports.export'), 403);
         abort_unless(in_array($report, self::REPORTS, true), 404);
@@ -194,7 +197,7 @@ class ReportController extends Controller
                 ->where('movement.id_sm', (int) $record)
                 ->first([
                     'movement.id_sm', 'movement.created_at', 'movement.quantity_status', 'movement.quantity',
-                    'movement.serial_number', 'movement.wo_number', 'movement.code_item',
+                    'movement.serial_number', 'movement.wo_number', 'movement.code_item', 'movement.return_reason',
                     'item.nama_item', 'item.kategori_item', 'item.satuan_item', 'wo.request_number',
                 ]);
             abort_if($movement === null, 404);
@@ -212,6 +215,9 @@ class ReportController extends Controller
                 'Nomor serial' => $movement->serial_number ?: 'Tanpa nomor serial',
                 'Jumlah' => number_format($movement->quantity).' '.($movement->satuan_item ?: 'unit'),
             ];
+            if ($movement->quantity_status === 'returned') {
+                $details['Alasan pengembalian'] = $movement->return_reason ?: '—';
+            }
         } elseif ($report === 'service-requests') {
             $serviceRequest = DB::table('service_requests as sr')
                 ->join('vehicles as vehicle', 'vehicle.id_vehicle', '=', 'sr.id_vehicle')
@@ -324,7 +330,7 @@ class ReportController extends Controller
                         'id' => $attachment->id,
                         'name' => $filename,
                         'is_image' => $isImage,
-                        'exists' => \Illuminate\Support\Facades\Storage::disk(config('filesystems.default'))->exists($attachment->file_path),
+                        'exists' => Storage::disk(config('filesystems.default'))->exists($attachment->file_path),
                         'url' => route('reports.work-order-attachment', [
                             'workOrder' => $record,
                             'attachment' => $attachment->id,
@@ -357,7 +363,7 @@ class ReportController extends Controller
             ->first(['file_path']);
         abort_if($record === null || ! $record->file_path, 404);
 
-        $disk = \Illuminate\Support\Facades\Storage::disk(config('filesystems.default'));
+        $disk = Storage::disk(config('filesystems.default'));
         abort_unless($disk->exists($record->file_path), 404);
 
         $filename = basename($record->file_path);
@@ -375,6 +381,7 @@ class ReportController extends Controller
         }
 
         abort_unless(str_starts_with($mimeType, 'image/'), 404);
+
         return response()->stream(function () use ($disk, $record): void {
             $stream = $disk->readStream($record->file_path);
             abort_if($stream === false, 404);
@@ -433,7 +440,7 @@ class ReportController extends Controller
     {
         $recorded = DB::table('stock_movements as sm')->select(
             'sm.id_sm', 'sm.created_at', 'sm.quantity_status', 'sm.quantity',
-            'sm.code_item', 'sm.serial_number', 'sm.wo_number',
+            'sm.code_item', 'sm.serial_number', 'sm.wo_number', 'sm.return_reason',
             DB::raw("'manual' as movement_source"),
         );
 
@@ -463,6 +470,7 @@ class ReportController extends Controller
                 'woi.code_item',
                 'woi.serial_number',
                 'woi.wo_number',
+                DB::raw('NULL as return_reason'),
                 DB::raw("'work-order' as movement_source"),
             );
 
@@ -489,6 +497,7 @@ class ReportController extends Controller
                 'movement.code_item',
                 'movement.serial_number',
                 'movement.wo_number',
+                'movement.return_reason',
                 'movement.movement_source',
                 'item.nama_item',
                 'item.satuan_item',
