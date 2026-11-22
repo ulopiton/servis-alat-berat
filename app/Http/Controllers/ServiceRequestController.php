@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,7 @@ class ServiceRequestController extends Controller
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', Rule::in(['proses', 'selesai'])],
+            'status' => ['nullable', Rule::in(['proses', 'selesai', 'dibatalkan'])],
         ]);
         $search = trim($filters['search'] ?? '');
         $status = $filters['status'] ?? '';
@@ -40,6 +41,7 @@ class ServiceRequestController extends Controller
             ->selectRaw('COUNT(*) as total')
             ->selectRaw("SUM(servis_status = 'proses') as proses")
             ->selectRaw("SUM(servis_status = 'selesai') as selesai")
+            ->selectRaw("SUM(servis_status = 'dibatalkan') as dibatalkan")
             ->first();
 
         $parentRequest = null;
@@ -112,9 +114,10 @@ class ServiceRequestController extends Controller
         $serviceRequest = $this->findRequest($serviceRequest);
         $hasWorkOrder = DB::table('work_orders')->where('request_number', $serviceRequest->request_number)->exists();
         $canEdit = auth()->user()->can('service-requests.update') && ! $hasWorkOrder && $serviceRequest->servis_status === 'proses';
-        $canDelete = auth()->user()->can('service-requests.delete') && ! $hasWorkOrder && $serviceRequest->servis_status === 'proses';
+        $hasActiveWorkOrder = DB::table('work_orders')->where('request_number', $serviceRequest->request_number)->where('wo_status', '!=', 'cancelled')->exists();
+        $canCancel = auth()->user()->can('service-requests.cancel') && ! $hasActiveWorkOrder && $serviceRequest->servis_status === 'proses';
 
-        return view('service-requests.show', compact('serviceRequest', 'canEdit', 'canDelete'));
+        return view('service-requests.show', compact('serviceRequest', 'canEdit', 'canCancel'));
     }
 
     public function edit(string $serviceRequest): View
@@ -147,15 +150,44 @@ class ServiceRequestController extends Controller
         return redirect()->route('pengajuan.show', $serviceRequest)->with('success', 'Catatan servis berhasil diperbarui.');
     }
 
-    public function destroy(string $serviceRequest): RedirectResponse
+    /**
+     * Cancel instead of delete so the reason stays visible in reports. A request that already
+     * has a work order is cancelled by cancelling that work order.
+     */
+    public function cancel(Request $request, string $serviceRequest): RedirectResponse
     {
-        abort_unless(auth()->user()->can('service-requests.delete'), 403);
-        $current = DB::table('service_requests')->where('request_number', $serviceRequest)->first();
-        abort_if($current === null, 404);
-        $this->assertEditable($current);
-        DB::table('service_requests')->where('request_number', $serviceRequest)->delete();
+        abort_unless($request->user()->can('service-requests.cancel'), 403);
+        $validated = $request->validateWithBag('cancel', [
+            'cancel_reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
 
-        return redirect()->route('pengajuan')->with('success', 'Catatan servis berhasil dihapus.');
+        $cancelled = DB::transaction(function () use ($request, $serviceRequest, $validated): bool {
+            $current = DB::table('service_requests')->where('request_number', $serviceRequest)->lockForUpdate()->first();
+            abort_if($current === null, 404);
+
+            if ($current->servis_status === 'dibatalkan') {
+                return false;
+            }
+            abort_unless($current->servis_status === 'proses', 403, 'Pengajuan yang sudah selesai tidak dapat dibatalkan.');
+            abort_if(DB::table('work_orders')->where('request_number', $serviceRequest)->where('wo_status', '!=', 'cancelled')->exists(), 409, 'Pengajuan ini masih memiliki work order aktif. Batalkan work order-nya terlebih dahulu.');
+
+            $now = now();
+            DB::table('service_requests')->where('request_number', $serviceRequest)->update([
+                'servis_status' => 'dibatalkan',
+                'cancel_reason' => $validated['cancel_reason'],
+                'cancelled_by' => $request->user()->getAuthIdentifier(),
+                'cancelled_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            return true;
+        });
+
+        if ($cancelled) {
+            AuditLog::record('service_request.cancelled', 'service_request', $serviceRequest, 'success', ['to_status' => 'dibatalkan']);
+        }
+
+        return redirect()->route('pengajuan.show', $serviceRequest)->with('success', 'Catatan servis dibatalkan.');
     }
 
     private function validateRequest(Request $request, bool $creating = false): array
@@ -166,6 +198,7 @@ class ServiceRequestController extends Controller
             'complaint' => ['required', 'string', 'max:5000'],
         ];
         if ($creating) {
+            $rules['id_vehicle'] = ['required', 'integer', Rule::exists('vehicles', 'id_vehicle')->where('is_active', true)];
             $rules['parent_request_number'] = [
                 'nullable', 'string', 'max:20',
                 Rule::exists('service_requests', 'request_number')
@@ -198,6 +231,7 @@ class ServiceRequestController extends Controller
     private function vehicles()
     {
         return DB::table('vehicles as v')->leftJoin('drivers as d', 'd.id_driver', '=', 'v.id_driver')
+            ->where('v.is_active', true)
             ->orderBy('v.plat_kendaraan')
             ->get(['v.id_vehicle', 'v.plat_kendaraan', 'v.merek_kendaraan', 'v.nomor_body', 'd.nama_driver']);
     }

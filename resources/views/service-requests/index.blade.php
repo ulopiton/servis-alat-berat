@@ -21,8 +21,8 @@
                 <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}
                 </div>
             @endif
-            <div class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                @foreach ([['', 'Semua catatan', $counts->total], ['proses', 'Dalam proses', $counts->proses], ['selesai', 'Selesai', $counts->selesai]] as [$key, $label, $count])
+            <div class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-4">
+                @foreach ([['', 'Semua catatan', $counts->total], ['proses', 'Dalam proses', $counts->proses], ['selesai', 'Selesai', $counts->selesai], ['dibatalkan', 'Dibatalkan', $counts->dibatalkan]] as [$key, $label, $count])
                     <a href="{{ route('pengajuan', $key ? ['status' => $key] : []) }}"
                         class="rounded-xl border bg-white p-4 shadow-sm {{ $status === $key ? 'border-teal-500 ring-1 ring-teal-500' : 'border-gray-200' }}">
                         <span class="text-sm text-gray-500">{{ $label }}</span><span
@@ -74,7 +74,7 @@
                                     <td class="max-w-md px-4 py-4">
                                         {{ \Illuminate\Support\Str::limit($serviceRequest->complaint, 100) }}</td>
                                     <td class="px-4 py-4"><span
-                                            class="rounded-md px-2 py-1 text-xs font-medium {{ $serviceRequest->servis_status === 'selesai' ? 'bg-teal-50 text-teal-700' : 'bg-amber-50 text-amber-700' }}">{{ ucfirst($serviceRequest->servis_status) }}</span>
+                                            class="rounded-md px-2 py-1 text-xs font-medium {{ ['selesai' => 'bg-teal-50 text-teal-700', 'dibatalkan' => 'bg-red-50 text-red-700'][$serviceRequest->servis_status] ?? 'bg-amber-50 text-amber-700' }}">{{ ucfirst($serviceRequest->servis_status) }}</span>
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-4">
                                         @if ($serviceRequest->servis_status === 'selesai' && auth()->user()->can('service-requests.create'))
@@ -126,7 +126,7 @@
                 ])
             </div>
         </dialog>
-        <script>
+        <script nonce="{{ $cspNonce }}">
             (() => {
                 const modal = document.getElementById('service-request-modal');
                 if (!modal) return;

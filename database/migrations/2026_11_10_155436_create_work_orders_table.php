@@ -13,9 +13,17 @@ return new class extends Migration
     {
         Schema::create('work_orders', function (Blueprint $table) {
             $table->string('wo_number', 20)->primary();
-            $table->string('request_number', 20)->unique();
+            // Satu pengajuan servis dapat memiliki beberapa work order; aplikasi menjaga hanya satu yang aktif.
+            $table->string('request_number', 20)->index();
             $table->enum('wo_status_approval', ['draft', 'submitted', 'approved', 'rejected']);
-            $table->enum('wo_status', ['proccessed', 'finished']);
+            $table->enum('wo_status', ['proccessed', 'finished', 'cancelled']);
+            $table->unsignedBigInteger('mechanic_name')->nullable(); // menyimpan id_mechanic
+            $table->unsignedBigInteger('completed_by')->nullable();
+            $table->timestamp('started_at')->nullable();
+            $table->timestamp('completed_at')->nullable();
+            $table->text('cancel_reason')->nullable();
+            $table->unsignedBigInteger('cancelled_by')->nullable();
+            $table->timestamp('cancelled_at')->nullable();
             $table->timestamps();
 
             // request_number: menampilkan data servis request

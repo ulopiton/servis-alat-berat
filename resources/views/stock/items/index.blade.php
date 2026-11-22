@@ -101,16 +101,28 @@
                                     <td class="px-4 py-4">{{ number_format($item->available_stock) }} /
                                         {{ number_format($item->stock) }}</td>
                                     <td class="px-4 py-4">{{ $item->satuan_item }}</td>
-                                    <td class="px-4 py-4">{{ $item->is_serialized ? 'Nomor seri' : 'Umum' }}</td>
+                                    <td class="px-4 py-4">{{ $item->is_serialized ? 'Nomor seri' : 'Umum' }}
+                                        @unless ($item->is_active)
+                                            <span class="ml-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">Nonaktif</span>
+                                        @endunless
+                                    </td>
                                     <td class="px-4 py-4">
                                         <div class="flex justify-end gap-3">
                                             @can('items.update')
                                                 <button type="button" data-modal-open="item-edit-{{ $loop->index }}"
                                                     class="btn-edit"><x-icon name="edit" class="h-4 w-4" /> Edit</button>
                                             @endcan
+                                            @can('items.update')
+                                                <form method="POST" action="{{ route('items.toggle-active', $item->code_item) }}"
+                                                    data-confirm="{{ $item->is_active ? 'Nonaktifkan suku cadang ini?' : 'Aktifkan suku cadang ini?' }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button type="submit" class="btn-edit">{{ $item->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                                </form>
+                                            @endcan
                                             @can('items.delete')
                                                 <form method="POST" action="{{ route('items.destroy', $item->code_item) }}"
-                                                    onsubmit="return confirm('Hapus suku cadang ini?')">@csrf
+                                                    data-confirm="Hapus suku cadang ini?">@csrf
                                                     @method('DELETE')<button type="submit" class="btn-hapus"><x-icon
                                                             name="hapus" class="h-4 w-4" /> Hapus</button></form>
                                             @endcan
@@ -221,7 +233,7 @@
         @endcan
     </section>
 
-    <script>
+    <script nonce="{{ $cspNonce }}">
         document.querySelectorAll('[data-modal-open]').forEach((button) => button.addEventListener('click', () => document
             .getElementById(button.dataset.modalOpen)?.showModal()));
         document.querySelectorAll('[data-modal-close]').forEach((button) => button.addEventListener('click', () => document

@@ -27,10 +27,10 @@
             ['Edit Pengajuan', null],
         ],
         request()->routeIs('pengajuan*') => [['Transaksi', null], ['Pengajuan Servis', null]],
-        request()->routeIs('stock-movements.edit', 'stock.movements.edit') => [
+        request()->routeIs('stock-movements.*') => [
             ['Transaksi', null],
             ['Stok Suku Cadang', route('stock-movements.index')],
-            [$pageTitle ?: 'Edit Pergerakan Stok', null],
+            [$pageTitle ?: 'Riwayat Pergerakan', null],
         ],
         request()->routeIs('stock-returns.*') => [
             ['Transaksi', null],

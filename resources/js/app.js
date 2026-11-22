@@ -1,6 +1,42 @@
 import 'flowbite';
 import * as XLSX from 'xlsx';
 
+// Confirmation prompts use data-confirm instead of inline onsubmit, which the CSP blocks.
+document.addEventListener('submit', (event) => {
+    const message = event.target instanceof HTMLFormElement ? event.target.dataset.confirm : undefined;
+
+    if (message && !window.confirm(message)) {
+        event.preventDefault();
+    }
+});
+
+// Shared cancellation dialog (components/cancel-modal.blade.php).
+document.addEventListener('click', (event) => {
+    const opener = event.target.closest('[data-cancel-open]');
+
+    if (opener) {
+        const dialog = document.getElementById(opener.dataset.cancelOpen);
+        dialog.querySelector('[data-cancel-form]').action = opener.dataset.cancelAction;
+        dialog.querySelector('[data-cancel-label]').textContent = opener.dataset.cancelLabel;
+        dialog.querySelector('textarea').value = '';
+        dialog.showModal();
+
+        return;
+    }
+
+    if (event.target.closest('[data-cancel-close]')) {
+        event.target.closest('dialog').close();
+    }
+});
+
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+
+    if (form instanceof HTMLFormElement && form.hasAttribute('data-cancel-form') && !event.defaultPrevented) {
+        form.querySelector('[type="submit"]').disabled = true;
+    }
+});
+
 document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('click', (event) => {
         const button = event.target.closest('[data-toggle-password]');
@@ -473,13 +509,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     type: 'array',
                     cellDates: true,
                     dense: true,
-                    sheets: 1,
-                    sheetStubs: false,
-                    cellStyles: false,
-                    cellHTML: false,
-                    cellFormula: false,
-                    cellNF: false,
-                    cellText: false,
+                    sheets: 0,
+                    sheetStubs: true,
+                    cellText: true,
                     bookVBA: false,
                     bookImages: false,
                     props: false,

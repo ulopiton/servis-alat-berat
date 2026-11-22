@@ -88,10 +88,18 @@
                                                         Edit
                                                     </button>
                                                 @endcan
+                                                @can('mechanics.update')
+                                                    <form method="POST" action="{{ route('mechanics.toggle-active', $mechanic->id_mechanic) }}"
+                                                        data-confirm="{{ $mechanic->is_active ? 'Nonaktifkan mekanik ini?' : 'Aktifkan mekanik ini?' }}">
+                                                        @csrf
+                                                        @method('PATCH')
+                                                        <button type="submit" class="btn-edit">{{ $mechanic->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                                    </form>
+                                                @endcan
                                                 @can('mechanics.delete')
                                                     <form method="POST"
                                                         action="{{ route('mechanics.destroy', $mechanic->id_mechanic) }}"
-                                                        onsubmit="return confirm('Hapus mekanik ini?')">
+                                                        data-confirm="Hapus mekanik ini?">
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="submit" class="btn-hapus">
@@ -187,7 +195,7 @@
             </dialog>
         @endforeach
 
-        <script>
+        <script nonce="{{ $cspNonce }}">
             const resetMechanicForm = (dialog) => {
                 const form = dialog.querySelector('form');
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AuditLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -181,6 +182,12 @@ class MasterdataImportController extends Controller
         }
 
         if ($errors !== []) {
+            AuditLog::record('masterdata.import', $entity, null, 'rejected', [
+                'reason' => 'validation',
+                'row_count' => count($rows),
+                'invalid_field_count' => count($errors),
+            ]);
+
             return response()->json(['message' => 'Perbaiki data yang bermasalah sebelum mengimpor.', 'errors' => $errors], 422);
         }
 
@@ -229,6 +236,11 @@ class MasterdataImportController extends Controller
                 DB::table('item_units')->insert($units);
             }
         });
+
+        AuditLog::record('masterdata.import', $entity, null, 'success', [
+            'imported' => count($insertRows),
+            'serial_units_imported' => count($units),
+        ]);
 
         $message = count($insertRows).' data berhasil diimpor.';
         if ($units !== []) {

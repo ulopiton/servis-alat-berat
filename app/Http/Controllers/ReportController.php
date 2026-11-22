@@ -75,7 +75,7 @@ class ReportController extends Controller
                         'Departemen' => $row->department ?: '—',
                         'Keluhan' => $row->complaint ?: '—',
                         'Status persetujuan' => $this->requestStatus($row->servis_request_status),
-                        'Status servis' => $row->servis_status === 'selesai' ? 'Selesai' : 'Proses',
+                        'Status servis' => $this->serviceStatus($row->servis_status),
                         'Dibuat oleh' => $row->creator_name ?: '—',
                     ]),
             ],
@@ -228,6 +228,7 @@ class ReportController extends Controller
                 ->first([
                     'sr.request_number', 'sr.created_at', 'sr.department', 'sr.driver_name', 'sr.last_km',
                     'sr.complaint', 'sr.servis_request_status', 'sr.servis_status', 'sr.note', 'sr.posted_at',
+                    'sr.cancel_reason', 'sr.cancelled_at',
                     'vehicle.plat_kendaraan', 'vehicle.nomor_body', 'vehicle.merek_kendaraan',
                     'driver.nama_driver as current_driver_name', 'creator.username as creator_name',
                     'poster.username as poster_name',
@@ -248,7 +249,11 @@ class ReportController extends Controller
                 'Departemen' => $serviceRequest->department ?: '—',
                 'Keluhan' => $serviceRequest->complaint,
                 'Status persetujuan' => $this->requestStatus($serviceRequest->servis_request_status),
-                'Status servis' => $serviceRequest->servis_status === 'selesai' ? 'Selesai' : 'Proses',
+                'Status servis' => $this->serviceStatus($serviceRequest->servis_status),
+                ...($serviceRequest->servis_status === 'dibatalkan' ? [
+                    'Alasan pembatalan' => $serviceRequest->cancel_reason ?: '—',
+                    'Tanggal pembatalan' => $this->formatDate($serviceRequest->cancelled_at),
+                ] : []),
                 'Catatan' => $serviceRequest->note ?: '—',
                 'Tanggal diposting' => $this->formatDate($serviceRequest->posted_at),
                 'Diposting oleh' => $serviceRequest->poster_name ?: '—',
@@ -272,6 +277,7 @@ class ReportController extends Controller
                 ->where('wo.wo_number', $record)
                 ->first([
                     'wo.wo_number', 'wo.request_number', 'wo.created_at', 'wo.wo_status_approval', 'wo.wo_status',
+                    'wo.cancel_reason', 'wo.cancelled_at',
                     'sr.driver_name', 'sr.last_km', 'sr.complaint', 'sr.department',
                     'vehicle.plat_kendaraan', 'vehicle.nomor_body', 'vehicle.merek_kendaraan',
                     'driver.nama_driver as current_driver_name',
@@ -284,6 +290,10 @@ class ReportController extends Controller
                 'Tanggal dibuat' => $this->formatDate($workOrder->created_at),
                 'Status approval' => $this->workOrderApprovalStatus($workOrder->wo_status_approval),
                 'Status work order' => $this->workOrderStatus($workOrder->wo_status),
+                ...($workOrder->wo_status === 'cancelled' ? [
+                    'Alasan pembatalan' => $workOrder->cancel_reason ?: '—',
+                    'Tanggal pembatalan' => $this->formatDate($workOrder->cancelled_at),
+                ] : []),
                 'Nomor pengajuan' => $workOrder->request_number,
                 'Kendaraan' => $workOrder->merek_kendaraan,
                 'Nomor polisi' => $workOrder->plat_kendaraan,
@@ -319,6 +329,21 @@ class ReportController extends Controller
                     'Alasan' => $approval->alasan ?: '—',
                 ])->all();
 
+            $revisions = DB::table('work_order_revisions as revision')
+                ->leftJoin('users as decider', 'decider.id_user', '=', 'revision.decided_by')
+                ->where('revision.wo_number', $record)
+                ->orderBy('revision.revision_no')
+                ->get(['revision.revision_no', 'revision.items', 'revision.alasan', 'revision.decided_at', 'decider.username'])
+                ->map(fn ($revision): array => [
+                    'Revisi' => '#'.$revision->revision_no.' (ditolak)',
+                    'Tanggal ditolak' => $this->formatDate($revision->decided_at),
+                    'Ditolak oleh' => $revision->username ?: '—',
+                    'Alasan' => $revision->alasan ?: '—',
+                    'Suku cadang saat itu' => collect(json_decode($revision->items, true) ?: [])
+                        ->map(fn (array $line): string => $line['code_item'].' × '.$line['quantity'].($line['serial_number'] ? ' (SN '.$line['serial_number'].')' : ''))
+                        ->implode(', ') ?: '—',
+                ])->all();
+
             $attachments = DB::table('attachments')->where('wo_number', $record)
                 ->whereNotNull('file_path')->orderBy('id')->get(['id', 'file_path'])
                 ->map(function ($attachment) use ($record): array {
@@ -346,6 +371,7 @@ class ReportController extends Controller
             $sections = [
                 'Suku cadang' => $items,
                 'Riwayat approval' => $approvals,
+                'Riwayat revisi (versi yang ditolak)' => $revisions,
                 'Lampiran' => $attachments,
             ];
         }
@@ -598,7 +624,7 @@ class ReportController extends Controller
                     $row->department,
                     $row->complaint,
                     $this->requestStatus($row->servis_request_status),
-                    $row->servis_status === 'selesai' ? 'Selesai' : 'Proses',
+                    $this->serviceStatus($row->servis_status),
                     $row->creator_name,
                 ])->all(),
             ];
@@ -647,7 +673,17 @@ class ReportController extends Controller
         return match ($status) {
             'proccessed' => 'Dalam proses',
             'finished' => 'Selesai',
+            'cancelled' => 'Dibatalkan',
             default => $status,
+        };
+    }
+
+    private function serviceStatus(string $status): string
+    {
+        return match ($status) {
+            'selesai' => 'Selesai',
+            'dibatalkan' => 'Dibatalkan',
+            default => 'Proses',
         };
     }
 

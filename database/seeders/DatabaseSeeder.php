@@ -14,13 +14,18 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call([
-            RolePermissionSeeder::class,
-            UserSeeder::class,
-            DriverSeeder::class,
-            VehicleSeeder::class,
-            ItemSeeder::class,
-            MechanicSeeder::class,
-        ]);
+        $this->call(RolePermissionSeeder::class);
+
+        // Demo accounts (password "password") and sample data must never reach production;
+        // the first Super Admin is created through the /setup page instead.
+        if (app()->environment('local', 'testing')) {
+            $this->call([
+                UserSeeder::class,
+                DriverSeeder::class,
+                VehicleSeeder::class,
+                ItemSeeder::class,
+                MechanicSeeder::class,
+            ]);
+        }
     }
 }

@@ -19,7 +19,7 @@
                         {{ \Illuminate\Support\Carbon::parse($serviceRequest->created_at)->format('d M Y') }}</p>
                 </div>
                 <span
-                    class="rounded-md px-2.5 py-1 text-xs font-medium {{ $serviceRequest->servis_status === 'selesai' ? 'bg-teal-50 text-teal-700' : 'bg-amber-50 text-amber-700' }}">{{ ucfirst($serviceRequest->servis_status) }}</span>
+                    class="rounded-md px-2.5 py-1 text-xs font-medium {{ ['selesai' => 'bg-teal-50 text-teal-700', 'dibatalkan' => 'bg-red-50 text-red-700'][$serviceRequest->servis_status] ?? 'bg-amber-50 text-amber-700' }}">{{ ucfirst($serviceRequest->servis_status) }}</span>
             </div>
             @if (session('success'))
                 <div role="status" class="mt-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}
@@ -27,6 +27,9 @@
             @endif
             @if ($errors->any())
                 <div role="alert" class="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->first() }}</div>
+            @endif
+            @if ($errors->cancel->any())
+                <div role="alert" class="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->cancel->first() }}</div>
             @endif
             <section class="mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
                 <h2 class="text-base font-semibold text-gray-900">Data dari kertas mekanik</h2>
@@ -77,15 +80,20 @@
                             class="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800">Buat
                             pengajuan lanjutan</a>
                     @endif
-                    @if ($canDelete)
-                        <form method="POST" action="{{ route('pengajuan.destroy', $serviceRequest->request_number) }}"
-                            onsubmit="return confirm('Hapus catatan servis ini?')">@csrf @method('DELETE')<button
-                                class="rounded-lg border border-red-200 px-4 py-2.5 text-sm font-medium text-red-700">Hapus</button>
-                        </form>
+                    @if ($canCancel)
+                        <button type="button" data-cancel-open="service-request-cancel-modal"
+                            data-cancel-action="{{ route('pengajuan.cancel', $serviceRequest->request_number) }}"
+                            data-cancel-label="{{ $serviceRequest->request_number }}"
+                            class="rounded-lg border border-red-200 px-4 py-2.5 text-sm font-medium text-red-700">Batalkan</button>
                     @endif
                 </div>
             </section>
-            @if ($serviceRequest->servis_status === 'selesai')
+            @if ($serviceRequest->servis_status === 'dibatalkan')
+                <div role="status" class="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">
+                    <p class="font-medium">Pengajuan ini dibatalkan.</p>
+                    <p class="mt-1 whitespace-pre-line">Alasan: {{ $serviceRequest->cancel_reason }}</p>
+                </div>
+            @elseif ($serviceRequest->servis_status === 'selesai')
                 <p class="mt-4 rounded-lg bg-gray-100 p-3 text-sm text-gray-600">Pengajuan selesai dikunci sebagai histori.
                     Untuk pekerjaan lanjutan, buat pengajuan baru dari tombol di atas. Work order dari pengajuan baru akan
                     mengikuti alur approval yang berlaku.</p>
@@ -95,4 +103,8 @@
             @endif
         </div>
     </section>
+
+    @if ($canCancel)
+        <x-cancel-modal id="service-request-cancel-modal" title="Batalkan pengajuan" />
+    @endif
 @endsection

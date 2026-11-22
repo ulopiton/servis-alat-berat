@@ -24,9 +24,9 @@ Route::middleware('guest')->group(function () {
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'throttle:mutations'])->group(function () {
     Route::post('/api/masterdata/{entity}/import', [MasterdataImportController::class, 'store'])
-        ->middleware('permission:vehicles.create|items.create|mechanics.create|drivers.create')
+        ->middleware(['throttle:import', 'permission:vehicles.create|items.create|mechanics.create|drivers.create'])
         ->name('masterdata.import');
     Route::get('/', fn () => redirect()->route('dashboard'))->name('home');
     Route::get('/dashboard', DashboardController::class)->middleware('permission:dashboard.view')->name('dashboard');
@@ -41,7 +41,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/reports', [ReportController::class, 'index'])->middleware('permission:reports.view')->name('reports.index');
     Route::get('/reports/{report}/export/{format}', [ReportController::class, 'export'])
         ->where('report', 'stock-movements|service-requests|work-orders')->where('format', 'csv|pdf')
-        ->middleware('permission:reports.export')->name('reports.export');
+        ->middleware(['throttle:exports', 'permission:reports.export'])->name('reports.export');
     Route::get('/reports/work-orders/{workOrder}/attachments/{attachment}', [ReportController::class, 'workOrderAttachment'])
         ->middleware('permission:reports.view')->name('reports.work-order-attachment');
     Route::get('/reports/{report}/detail/{record}', [ReportController::class, 'detail'])
@@ -56,51 +56,50 @@ Route::middleware('auth')->group(function () {
     Route::post('/pengajuan', [ServiceRequestController::class, 'store'])->middleware('permission:service-requests.create')->name('pengajuan.store');
     Route::get('/pengajuan/{serviceRequest}/edit', [ServiceRequestController::class, 'edit'])->middleware('permission:service-requests.update')->name('pengajuan.edit');
     Route::put('/pengajuan/{serviceRequest}', [ServiceRequestController::class, 'update'])->middleware('permission:service-requests.update')->name('pengajuan.update');
-    Route::delete('/pengajuan/{serviceRequest}', [ServiceRequestController::class, 'destroy'])->middleware('permission:service-requests.delete')->name('pengajuan.destroy');
+    Route::post('/pengajuan/{serviceRequest}/cancel', [ServiceRequestController::class, 'cancel'])->middleware('permission:service-requests.cancel')->name('pengajuan.cancel');
     Route::get('/pengajuan/{serviceRequest}', [ServiceRequestController::class, 'show'])->middleware('permission:service-requests.view')->name('pengajuan.show');
 
     Route::get('/work-orders', [WorkOrderController::class, 'index'])->middleware('permission:work-orders.view')->name('work_orders.index');
-    Route::post('/work-orders', [WorkOrderController::class, 'store'])->middleware('permission:work-orders.create')->name('work_orders.store');
-    Route::put('/work-orders/{work_order}', [WorkOrderController::class, 'update'])->middleware('permission:work-orders.update')->name('work_orders.update');
-    Route::delete('/work-orders/{work_order}', [WorkOrderController::class, 'destroy'])->middleware('permission:work-orders.delete')->name('work_orders.destroy');
+    Route::post('/work-orders', [WorkOrderController::class, 'store'])->middleware(['throttle:uploads', 'permission:work-orders.create'])->name('work_orders.store');
+    Route::put('/work-orders/{work_order}', [WorkOrderController::class, 'update'])->middleware(['throttle:uploads', 'permission:work-orders.update'])->name('work_orders.update');
+    Route::post('/work-orders/{work_order}/cancel', [WorkOrderController::class, 'cancel'])->middleware('permission:work-orders.cancel')->name('work_orders.cancel');
     Route::get('/work-orders/service-requests/{serviceRequest}/details', [WorkOrderController::class, 'serviceRequestDetails'])
         ->middleware('permission:work-orders.create')->name('work_orders.service-request-details');
     Route::get('/work-orders/items/{item}/serials', [WorkOrderController::class, 'itemSerials'])
         ->middleware('permission:work-orders.create')->name('work_orders.item-serials');
     Route::get('/approvals', [ApprovalController::class, 'index'])->middleware('permission:approvals.view')->name('approvals.index');
     Route::post('/approvals/{workOrder}/decision', [ApprovalController::class, 'decide'])
-        ->middleware('permission:approvals.approve')->name('approvals.decide');
+        ->middleware(['throttle:approvals', 'permission:approvals.approve'])->name('approvals.decide');
 
     Route::get('/items', [ItemController::class, 'index'])->middleware('permission:items.view')->name('items.index');
     Route::post('/items', [ItemController::class, 'store'])->middleware('permission:items.create')->name('items.store');
     Route::get('/items/{item}/edit', [ItemController::class, 'edit'])->middleware('permission:items.update')->name('items.edit');
     Route::post('/items/{item}/units', [ItemController::class, 'storeUnits'])->middleware('permission:items.update')->name('items.units.store');
     Route::put('/items/{item}', [ItemController::class, 'update'])->middleware('permission:items.update')->name('items.update');
+    Route::patch('/items/{item}/active', [ItemController::class, 'toggleActive'])->middleware('permission:items.update')->name('items.toggle-active');
     Route::delete('/items/{item}', [ItemController::class, 'destroy'])->middleware('permission:items.delete')->name('items.destroy');
-
-    Route::post('/stock/movements', [StockMovementController::class, 'store'])->middleware('permission:stock-movements.create')->name('stock-movements.store');
-    Route::get('/stock/movements/{movement}/edit', [StockMovementController::class, 'edit'])->middleware('permission:stock-movements.update')->name('stock-movements.edit');
-    Route::put('/stock/movements/{movement}', [StockMovementController::class, 'update'])->middleware('permission:stock-movements.update')->name('stock-movements.update');
-    Route::delete('/stock/movements/{movement}', [StockMovementController::class, 'destroy'])->middleware('permission:stock-movements.delete')->name('stock-movements.destroy');
 
     Route::get('/vehicles', [VehicleController::class, 'index'])->middleware('permission:vehicles.view')->name('vehicles.index');
     Route::get('/vehicles/create', [VehicleController::class, 'create'])->middleware('permission:vehicles.create')->name('vehicles.create');
     Route::post('/vehicles', [VehicleController::class, 'store'])->middleware('permission:vehicles.create')->name('vehicles.store');
     Route::get('/vehicles/{vehicle}/edit', [VehicleController::class, 'edit'])->middleware('permission:vehicles.update')->name('vehicles.edit');
     Route::put('/vehicles/{vehicle}', [VehicleController::class, 'update'])->middleware('permission:vehicles.update')->name('vehicles.update');
+    Route::patch('/vehicles/{vehicle}/active', [VehicleController::class, 'toggleActive'])->middleware('permission:vehicles.update')->name('vehicles.toggle-active');
     Route::delete('/vehicles/{vehicle}', [VehicleController::class, 'destroy'])->middleware('permission:vehicles.delete')->name('vehicles.destroy');
     Route::get('/mechanics', [MechanicController::class, 'index'])->middleware('permission:mechanics.view')->name('mechanics.index');
     Route::get('/mechanics/create', [MechanicController::class, 'create'])->middleware('permission:mechanics.create')->name('mechanics.create');
     Route::post('/mechanics', [MechanicController::class, 'store'])->middleware('permission:mechanics.create')->name('mechanics.store');
     Route::get('/mechanics/{mechanic}/edit', [MechanicController::class, 'edit'])->middleware('permission:mechanics.update')->name('mechanics.edit');
     Route::put('/mechanics/{mechanic}', [MechanicController::class, 'update'])->middleware('permission:mechanics.update')->name('mechanics.update');
+    Route::patch('/mechanics/{mechanic}/active', [MechanicController::class, 'toggleActive'])->middleware('permission:mechanics.update')->name('mechanics.toggle-active');
     Route::delete('/mechanics/{mechanic}', [MechanicController::class, 'destroy'])->middleware('permission:mechanics.delete')->name('mechanics.destroy');
     Route::get('/drivers', [DriverController::class, 'index'])->middleware('permission:drivers.view')->name('drivers.index');
     Route::post('/drivers', [DriverController::class, 'store'])->middleware('permission:drivers.create')->name('drivers.store');
     Route::put('/drivers/{driver}', [DriverController::class, 'update'])->middleware('permission:drivers.update')->name('drivers.update');
+    Route::patch('/drivers/{driver}/active', [DriverController::class, 'toggleActive'])->middleware('permission:drivers.update')->name('drivers.toggle-active');
     Route::delete('/drivers/{driver}', [DriverController::class, 'destroy'])->middleware('permission:drivers.delete')->name('drivers.destroy');
     Route::get('/users', [UserController::class, 'index'])->middleware('permission:users.view')->name('users.index');
-    Route::get('/users/create', [UserController::class, 'create'])->middleware('permission:users.view,users.create')->name('users.create');
+    Route::get('/users/create', [UserController::class, 'create'])->middleware('permission:users.create')->name('users.create');
     Route::post('/users', [UserController::class, 'store'])->middleware('permission:users.create')->name('users.store');
     Route::get('/users/{user}/edit', [UserController::class, 'edit'])->middleware('permission:users.update')->name('users.edit');
     Route::put('/users/{user}', [UserController::class, 'update'])->middleware('permission:users.update')->name('users.update');

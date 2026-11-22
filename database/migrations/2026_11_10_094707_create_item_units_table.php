@@ -13,10 +13,11 @@ return new class extends Migration
     {
         Schema::create('item_units', function (Blueprint $table) {
             $table->string('serial_number', 30)->primary();
-            $table->string('code_item',20);
+            $table->string('code_item', 20);
             $table->integer('tahun_produksi');
-            $table->enum('status', ['available','reserved','used'])
+            $table->enum('status', ['available', 'reserved', 'used'])
                 ->default('available');
+            $table->timestamps();
 
             // item: nama item, kategori item, satuan item
             $table->foreign('code_item', 'fk_unit_item')

@@ -77,6 +77,7 @@ class DashboardController extends Controller
 
         $workOrderCounts = DB::table('work_orders')
             ->whereBetween('created_at', [$start, $end])
+            ->where('wo_status', '!=', 'cancelled')
             ->selectRaw("SUM(CASE WHEN wo_status_approval = 'submitted' THEN 1 ELSE 0 END) as pending")
             ->selectRaw("SUM(CASE WHEN wo_status_approval = 'approved' THEN 1 ELSE 0 END) as approved")
             ->first();

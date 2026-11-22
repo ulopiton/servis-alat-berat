@@ -7,7 +7,7 @@
         <div class="mx-auto max-w-screen-2xl px-4 lg:px-12">
             <div class="mb-6">
                 <h1 class="text-2xl font-semibold text-gray-900">Retur suku cadang</h1>
-                <p class="mt-1 text-sm text-gray-500">Catat pengembalian dari work order untuk laporan pergerakan suku cadang. Pencatatan ini tidak mengubah stok.</p>
+                <p class="mt-1 text-sm text-gray-500">Catat pengembalian dari work order yang sudah selesai. Jumlah retur tidak boleh melebihi yang dipakai. Unit berserial yang diretur kembali tersedia di stok; item tanpa nomor seri hanya dicatat untuk laporan.</p>
             </div>
 
             @if (session('success'))
@@ -104,7 +104,7 @@
 @endsection
 
 @push('scripts')
-    <script>
+    <script nonce="{{ $cspNonce }}">
         (() => {
             const workOrder = document.getElementById('return-wo');
             const itemSelect = document.getElementById('return-item');

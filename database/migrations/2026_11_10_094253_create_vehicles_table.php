@@ -17,6 +17,8 @@ return new class extends Migration
             $table->string('nomor_body', 11)->unique();
             $table->string('merek_kendaraan');
             $table->unsignedBigInteger('id_driver')->nullable();
+            // Deactivated instead of deleted so reported history stays intact.
+            $table->boolean('is_active')->default(true);
 
             // driver: nama driver
             $table->foreign('id_driver', 'fk_vehicle_driver')

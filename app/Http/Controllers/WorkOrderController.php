@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AuditLog;
 use App\Services\CompleteWorkOrderService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,6 +51,7 @@ class WorkOrderController extends Controller
                 'wo.completed_by',
                 'wo.started_at',
                 'wo.completed_at',
+                'wo.cancel_reason',
                 DB::raw("CASE wo.wo_status WHEN 'proccessed' THEN 'in_progress' WHEN 'finished' THEN 'completed' ELSE wo.wo_status END as status"),
                 'sr.complaint',
                 'v.plat_kendaraan',
@@ -63,11 +65,12 @@ class WorkOrderController extends Controller
 
         $validRequests = DB::table('service_requests as sr')
             ->join('vehicles as v', 'v.id_vehicle', '=', 'sr.id_vehicle')
-            ->leftJoin('work_orders as wo', 'wo.request_number', '=', 'sr.request_number')
+            ->leftJoin('work_orders as wo', fn ($join) => $join
+                ->on('wo.request_number', '=', 'sr.request_number')
+                ->where('wo.wo_status', '!=', 'cancelled'))
             ->where('sr.servis_status', 'proses')
             ->whereNull('wo.wo_number')
             ->orderByDesc('sr.created_at')
-            ->limit(50)
             ->get([
                 'sr.request_number',
                 'sr.complaint',
@@ -76,8 +79,8 @@ class WorkOrderController extends Controller
             ]);
 
         $itemCatalog = DB::table('items')
+            ->where('is_active', true)
             ->orderBy('nama_item')
-            ->limit(200)
             ->get(['code_item', 'nama_item', 'satuan_item', 'is_serialized']);
 
         $editWorkOrder = old('editing_wo_number')
@@ -98,7 +101,16 @@ class WorkOrderController extends Controller
                 ->groupBy('wo_number')
             : collect();
 
+        $rejectionReasons = DB::table('approval')
+            ->whereIn('wo_number', $workOrders->getCollection()->where('wo_status_approval', 'rejected')->pluck('wo_number'))
+            ->where('approval_decision', 'rejected')
+            ->orderBy('decided_at')
+            ->get(['wo_number', 'alasan'])
+            ->groupBy('wo_number')
+            ->map(fn ($rows) => $rows->last()->alasan);
+
         return view('work-orders.index', compact(
+            'rejectionReasons',
             'workOrders',
             'validRequests',
             'itemCatalog',
@@ -151,7 +163,7 @@ class WorkOrderController extends Controller
             ],
             'tanggal_pengajuan' => ['required', 'date_format:Y-m-d'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.code_item' => ['required', 'string', Rule::exists('items', 'code_item')],
+            'items.*.code_item' => ['required', 'string', Rule::exists('items', 'code_item')->where('is_active', true)],
             'items.*.serial_number' => ['nullable', 'string', Rule::exists('item_units', 'serial_number')],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'attachments' => ['nullable', 'array', 'max:10'],
@@ -170,6 +182,9 @@ class WorkOrderController extends Controller
                 if ($serviceRequest === null
                     || $serviceRequest->servis_status !== 'proses') {
                     $this->fail('request_number', 'Catatan servis harus masih dalam proses.');
+                }
+                if (DB::table('work_orders')->where('request_number', $validated['request_number'])->where('wo_status', '!=', 'cancelled')->exists()) {
+                    $this->fail('request_number', 'Pengajuan servis ini masih memiliki work order yang aktif.');
                 }
 
                 $codes = collect($validated['items'])->pluck('code_item')->unique()->values();
@@ -240,6 +255,12 @@ class WorkOrderController extends Controller
             throw $exception;
         }
 
+        AuditLog::record('work_order.created', 'work_order', $workOrderNumber, 'success', [
+            'request_number' => $validated['request_number'],
+            'to_status' => 'submitted',
+            'line_count' => count($validated['items']),
+        ]);
+
         return redirect()->route('work_orders.index')->with('success', "Work order {$workOrderNumber} berhasil dibuat dan dikirim ke menu approval.");
     }
 
@@ -252,7 +273,7 @@ class WorkOrderController extends Controller
 
         $validated = $request->validate([
             'status' => ['required', Rule::in(['in_progress', 'completed'])],
-            'mechanic_name' => ['nullable', 'integer', Rule::exists('mechanics', 'id_mechanic')],
+            'mechanic_name' => ['nullable', 'integer', Rule::exists('mechanics', 'id_mechanic')->where('is_active', true)],
             'started_at' => ['nullable', 'date'],
         ]);
 
@@ -266,6 +287,7 @@ class WorkOrderController extends Controller
                     $this->fail('status', 'Work order hanya dapat diperbarui setelah disetujui.');
                 }
                 abort_if($locked->wo_status === 'finished', 403, 'Work order yang sudah selesai tidak dapat dibuka kembali.');
+                abort_if($locked->wo_status === 'cancelled', 409, 'Work order yang dibatalkan tidak dapat diubah.');
             });
         }
 
@@ -281,7 +303,7 @@ class WorkOrderController extends Controller
             ],
             'tanggal_pengajuan' => ['required', 'date_format:Y-m-d'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.code_item' => ['required', 'string', Rule::exists('items', 'code_item')],
+            'items.*.code_item' => ['required', 'string', Rule::exists('items', 'code_item')->where('is_active', true)],
             'items.*.serial_number' => ['nullable', 'string', Rule::exists('item_units', 'serial_number')],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'attachments' => ['nullable', 'array', 'max:10'],
@@ -291,6 +313,7 @@ class WorkOrderController extends Controller
         DB::transaction(function () use ($validated, $workOrder): void {
             $locked = DB::table('work_orders')->where('wo_number', $workOrder)->lockForUpdate()->first();
             abort_if($locked === null, 404);
+            abort_unless($locked->wo_status === 'proccessed', 409, 'Work order yang sudah dibatalkan atau selesai tidak dapat diajukan ulang.');
             abort_unless($locked->wo_status_approval === 'rejected', 409, 'Hanya work order yang ditolak yang dapat diajukan ulang.');
             if ($validated['request_number'] !== $locked->request_number) {
                 $this->fail('request_number', 'Nomor pengajuan pada work order tidak dapat diganti.');
@@ -372,47 +395,58 @@ class WorkOrderController extends Controller
             throw $exception;
         }
 
+        AuditLog::record('work_order.resubmitted', 'work_order', $workOrder, 'success', [
+            'from_status' => 'rejected',
+            'to_status' => 'submitted',
+        ]);
+
         return redirect()->route('work_orders.index')->with('success', "Work order {$workOrder} berhasil diperbarui dan diajukan ulang untuk approval.");
     }
 
-    public function destroy(string $workOrder): RedirectResponse
+    /**
+     * Cancel instead of delete: the record, its items and the reason stay visible in reports.
+     * The service request is a container for work orders and is not affected.
+     */
+    public function cancel(Request $request, string $workOrder): RedirectResponse
     {
-        DB::transaction(function () use ($workOrder): void {
-            $current = DB::table('work_orders')
-                ->where('wo_number', $workOrder)
-                ->lockForUpdate()
-                ->first();
+        abort_unless($request->user()->can('work-orders.cancel'), 403);
+        $validated = $request->validateWithBag('cancel', [
+            'cancel_reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
+
+        $cancelled = DB::transaction(function () use ($request, $workOrder, $validated): bool {
+            $current = DB::table('work_orders')->where('wo_number', $workOrder)->lockForUpdate()->first();
             abort_if($current === null, 404);
 
+            if ($current->wo_status === 'cancelled') {
+                return false;
+            }
             if ($current->wo_status === 'finished') {
-                $this->fail('work_order', 'Work order selesai tidak dapat dihapus.');
-            }
-
-            $hasApprovalHistory = DB::getSchemaBuilder()->hasTable('approval')
-                && DB::table('approval')->where('wo_number', $workOrder)->exists();
-
-            if ($current->wo_status_approval !== 'draft' || $hasApprovalHistory) {
-                $this->fail('work_order', 'Hanya draft yang belum pernah diajukan yang dapat dihapus.');
-            }
-
-            if (DB::table('stock_movements')->where('wo_number', $workOrder)->exists()) {
-                $this->fail('work_order', 'Work order dengan riwayat pergerakan stok tidak dapat dihapus.');
+                throw ValidationException::withMessages(['cancel_reason' => 'Work order yang sudah selesai tidak dapat dibatalkan.'])->errorBag('cancel');
             }
 
             $reservedSerials = DB::table('work_order_items')->where('wo_number', $workOrder)
                 ->whereNotNull('serial_number')->pluck('serial_number');
             DB::table('item_units')->whereIn('serial_number', $reservedSerials)->where('status', 'reserved')
                 ->update(['status' => 'available']);
-            DB::table('work_order_items')->where('wo_number', $workOrder)->delete();
 
-            if (DB::getSchemaBuilder()->hasTable('attachments')) {
-                DB::table('attachments')->where('wo_number', $workOrder)->delete();
-            }
+            $now = now();
+            $cancellation = [
+                'cancel_reason' => $validated['cancel_reason'],
+                'cancelled_by' => $request->user()->getAuthIdentifier(),
+                'cancelled_at' => $now,
+                'updated_at' => $now,
+            ];
+            DB::table('work_orders')->where('wo_number', $workOrder)->update($cancellation + ['wo_status' => 'cancelled']);
 
-            DB::table('work_orders')->where('wo_number', $workOrder)->delete();
+            return true;
         });
 
-        return redirect()->route('work_orders.index')->with('success', "Work order {$workOrder} berhasil dihapus.");
+        if ($cancelled) {
+            AuditLog::record('work_order.cancelled', 'work_order', $workOrder, 'success', ['to_status' => 'cancelled']);
+        }
+
+        return redirect()->route('work_orders.index')->with('success', "Work order {$workOrder} dibatalkan.");
     }
 
     private function newWorkOrderNumber(): string

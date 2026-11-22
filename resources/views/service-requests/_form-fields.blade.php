@@ -88,7 +88,7 @@
     </div>
 </form>
 
-<script>
+<script nonce="{{ $cspNonce }}">
     (() => {
         const vehicleSelect = document.getElementById('id_vehicle');
         const driverField = document.getElementById('vehicle_driver');

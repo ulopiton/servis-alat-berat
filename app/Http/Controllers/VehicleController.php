@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AuditLog;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ class VehicleController extends Controller
 
         $vehicles = DB::table('vehicles')
             ->leftJoin('drivers', 'drivers.id_driver', '=', 'vehicles.id_driver')
-            ->select('vehicles.id_vehicle', 'vehicles.plat_kendaraan', 'vehicles.nomor_body', 'vehicles.merek_kendaraan', 'vehicles.id_driver', 'drivers.nama_driver')
+            ->select('vehicles.id_vehicle', 'vehicles.plat_kendaraan', 'vehicles.nomor_body', 'vehicles.merek_kendaraan', 'vehicles.id_driver', 'vehicles.is_active', 'drivers.nama_driver')
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query->where('plat_kendaraan', 'like', "%{$search}%")
@@ -149,6 +150,22 @@ class VehicleController extends Controller
         return redirect()->route('vehicles.index')->with('success', 'Kendaraan berhasil diperbarui.');
     }
 
+    public function toggleActive(int $vehicle): RedirectResponse
+    {
+        abort_unless(auth()->user()->can('vehicles.update'), 403);
+
+        $active = DB::transaction(function () use ($vehicle): bool {
+            $current = DB::table('vehicles')->where('id_vehicle', $vehicle)->lockForUpdate()->first(['is_active']);
+            abort_if($current === null, 404);
+            DB::table('vehicles')->where('id_vehicle', $vehicle)->update(['is_active' => ! $current->is_active]);
+
+            return ! $current->is_active;
+        });
+        AuditLog::record('vehicle.active_toggled', 'vehicle', $vehicle, 'success', ['is_active' => $active]);
+
+        return redirect()->route('vehicles.index')->with('success', $active ? 'Kendaraan diaktifkan.' : 'Kendaraan dinonaktifkan.');
+    }
+
     public function destroy(int $vehicle): RedirectResponse
     {
         abort_unless(auth()->user()->can('vehicles.delete'), 403);
@@ -177,6 +194,7 @@ class VehicleController extends Controller
 
         if (! $deleted) {
             $hasDriver = DB::table('vehicles')->where('id_vehicle', $vehicle)->whereNotNull('id_driver')->exists();
+            AuditLog::record('vehicle.deleted', 'vehicle', $vehicle, 'blocked', ['reason' => $hasDriver ? 'has_driver' : 'referenced']);
             if ($hasDriver) {
                 return redirect()->route('vehicles.index')
                     ->with('error', 'Kendaraan masih memiliki driver. Edit kendaraan dan pilih “Tidak ditetapkan” sebelum menghapusnya.');
@@ -185,6 +203,8 @@ class VehicleController extends Controller
             return redirect()->route('vehicles.index')
                 ->with('error', 'Kendaraan tidak dapat dihapus karena sudah digunakan pada pengajuan servis.');
         }
+
+        AuditLog::record('vehicle.deleted', 'vehicle', $vehicle);
 
         return redirect()->route('vehicles.index')->with('success', 'Kendaraan berhasil dihapus.');
     }

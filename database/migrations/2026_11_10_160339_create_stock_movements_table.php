@@ -13,11 +13,12 @@ return new class extends Migration
     {
         Schema::create('stock_movements', function (Blueprint $table) {
             $table->id('id_sm');
-            $table->string('wo_number', 20);
+            $table->string('wo_number', 20)->nullable(); // Kosong untuk stok masuk (unit serial baru)
             $table->string('code_item', 20);
-            $table->string('serial_number', 30)->nullable(); // Nullable karena ref >?
-            $table->enum('quantity_status', ['out', 'returned']); // stock_movement_type ('in', 'out', 'return')
-            $table->integer('quantity');
+            $table->string('serial_number', 30)->nullable();
+            // in: unit masuk, out: dipakai work order selesai, returned: retur dari work order
+            $table->enum('quantity_status', ['in', 'out', 'returned'])->default('out');
+            $table->unsignedInteger('quantity')->default(1);
             $table->string('return_reason', 500)->nullable();
             $table->timestamp('created_at')->useCurrent(); // atau ->nullable()
 

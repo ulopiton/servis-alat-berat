@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,7 @@ class ApprovalController extends Controller
             ->join('service_requests as sr', 'sr.request_number', '=', 'wo.request_number')
             ->join('vehicles as v', 'v.id_vehicle', '=', 'sr.id_vehicle')
             ->where('wo.wo_status_approval', 'submitted')
+            ->where('wo.wo_status', 'proccessed')
             ->orderBy('wo.created_at')
             ->get([
                 'wo.wo_number', 'wo.request_number', 'wo.created_at',
@@ -46,6 +48,7 @@ class ApprovalController extends Controller
         DB::transaction(function () use ($request, $workOrder, $validated): void {
             $record = DB::table('work_orders')->where('wo_number', $workOrder)->lockForUpdate()->first();
             abort_if($record === null, 404);
+            abort_unless($record->wo_status === 'proccessed', 409, 'Work order ini sudah dibatalkan atau selesai.');
             abort_unless($record->wo_status_approval === 'submitted', 409, 'Work order ini sudah diproses.');
 
             DB::table('work_orders')->where('wo_number', $workOrder)->update([
@@ -61,10 +64,27 @@ class ApprovalController extends Controller
             ]);
 
             if ($validated['approval_decision'] === 'rejected') {
+                // Keep the rejected version so reports stay transparent after the admin revises the items.
+                DB::table('work_order_revisions')->insert([
+                    'wo_number' => $workOrder,
+                    'revision_no' => (int) DB::table('work_order_revisions')->where('wo_number', $workOrder)->max('revision_no') + 1,
+                    'items' => DB::table('work_order_items')->where('wo_number', $workOrder)
+                        ->orderBy('id_wo_item')->get(['code_item', 'serial_number', 'quantity'])->toJson(),
+                    'decision' => 'rejected',
+                    'alasan' => $validated['alasan'] ?? null,
+                    'decided_by' => $request->user()->id_user,
+                    'decided_at' => now(),
+                ]);
+
                 $serials = DB::table('work_order_items')->where('wo_number', $workOrder)->whereNotNull('serial_number')->pluck('serial_number');
                 DB::table('item_units')->whereIn('serial_number', $serials)->where('status', 'reserved')->update(['status' => 'available']);
             }
         });
+
+        AuditLog::record('work_order.approval_decided', 'work_order', $workOrder, 'success', [
+            'from_status' => 'submitted',
+            'to_status' => $validated['approval_decision'],
+        ]);
 
         return redirect()->route('approvals.index')->with('success', "Work order {$workOrder} berhasil ".($validated['approval_decision'] === 'approved' ? 'disetujui.' : 'ditolak.'));
     }

@@ -9,17 +9,17 @@ class CompleteWorkOrderService
 {
     public function complete(string $workOrderNumber, array $attributes, int $adminId): void
     {
-        DB::transaction(function () use ($workOrderNumber, $attributes, $adminId): void {
+        $completed = DB::transaction(function () use ($workOrderNumber, $attributes, $adminId): bool {
             $workOrder = DB::table('work_orders')
                 ->where('wo_number', $workOrderNumber)
                 ->lockForUpdate()
                 ->first();
             abort_if($workOrder === null, 404);
 
-            // Completion is idempotent. It records usage for reporting only;
-            // it never changes stock balances or item-unit availability.
+            // Completion is idempotent. Serialized units become "used" and leave stock;
+            // non-serialized items only get a reporting row (their master stock stays 0).
             if ($workOrder->wo_status === 'finished') {
-                return;
+                return false;
             }
             if ($workOrder->wo_status !== 'proccessed') {
                 $this->fail('status', 'Work order ini tidak dapat diselesaikan dalam status saat ini.');
@@ -60,6 +60,7 @@ class CompleteWorkOrderService
                 ->groupBy('code_item');
 
             $newMovements = [];
+            $issuedSerials = [];
             $now = now();
             foreach ($codes as $codeItem) {
                 $item = $items->get($codeItem);
@@ -99,6 +100,7 @@ class CompleteWorkOrderService
                             'quantity' => 1,
                             'created_at' => $now,
                         ];
+                        $issuedSerials[$codeItem][] = $line->serial_number;
                     }
                 } else {
                     if ($itemLines->contains(fn (object $line): bool => $line->serial_number !== null)) {
@@ -122,6 +124,22 @@ class CompleteWorkOrderService
                 DB::table('stock_movements')->insert($newMovements);
             }
 
+            foreach ($issuedSerials as $codeItem => $serials) {
+                $marked = DB::table('item_units')
+                    ->where('code_item', $codeItem)
+                    ->whereIn('serial_number', $serials)
+                    ->where('status', 'reserved')
+                    ->update(['status' => 'used']);
+                if ($marked !== count($serials)) {
+                    $this->fail('status', "Unit serial {$codeItem} pada work order tidak lagi berstatus dipesan.");
+                }
+
+                DB::table('items')->where('code_item', $codeItem)->update([
+                    'stock' => max(0, (int) $items->get($codeItem)->stock - count($serials)),
+                    'updated_at' => $now,
+                ]);
+            }
+
             DB::table('service_requests')->where('request_number', $workOrder->request_number)->update([
                 'servis_status' => 'selesai',
                 'updated_at' => $now,
@@ -134,7 +152,16 @@ class CompleteWorkOrderService
                 'completed_at' => $now,
                 'updated_at' => $now,
             ]);
+
+            return true;
         }, 3);
+
+        if ($completed) {
+            AuditLog::record('work_order.completed', 'work_order', $workOrderNumber, 'success', [
+                'from_status' => 'proccessed',
+                'to_status' => 'finished',
+            ]);
+        }
     }
 
     private function fail(string $field, string $message): never

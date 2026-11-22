@@ -73,7 +73,7 @@
                                             @endcan
                                             @can('users.delete')
                                                 <form method="POST" action="{{ route('users.destroy', $user->id_user) }}"
-                                                    onsubmit="return confirm('Hapus user ini?')">
+                                                    data-confirm="Hapus user ini?">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button type="submit" class="btn-hapus"><x-icon name="hapus"
@@ -166,7 +166,7 @@
             </dialog>
         @endforeach
 
-        <script>
+        <script nonce="{{ $cspNonce }}">
             const resetModalForm = (dialog) => {
                 const form = dialog.querySelector('form');
 

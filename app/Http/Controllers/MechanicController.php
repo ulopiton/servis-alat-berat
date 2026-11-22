@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -100,6 +101,22 @@ class MechanicController extends Controller
         return redirect()->route('mechanics.index')->with('success', 'Mekanik berhasil diperbarui.');
     }
 
+    public function toggleActive(Request $request, int $mechanic): RedirectResponse
+    {
+        abort_unless($request->user()->can('mechanics.update'), 403);
+
+        $active = DB::transaction(function () use ($mechanic): bool {
+            $current = DB::table('mechanics')->where('id_mechanic', $mechanic)->lockForUpdate()->first(['is_active']);
+            abort_if($current === null, 404);
+            DB::table('mechanics')->where('id_mechanic', $mechanic)->update(['is_active' => ! $current->is_active]);
+
+            return ! $current->is_active;
+        });
+        AuditLog::record('mechanic.active_toggled', 'mechanic', $mechanic, 'success', ['is_active' => $active]);
+
+        return redirect()->route('mechanics.index')->with('success', $active ? 'Mekanik diaktifkan.' : 'Mekanik dinonaktifkan.');
+    }
+
     public function destroy(Request $request, int $mechanic): RedirectResponse
     {
         abort_unless($request->user()->can('mechanics.delete'), 403);
@@ -135,15 +152,19 @@ class MechanicController extends Controller
             return ['deleted' => true, 'reason' => null];
         });
 
-        if (! $result['deleted'] && $result['reason'] === 'active') {
-            return redirect()->route('mechanics.index')
-                ->with('error', 'Mekanik masih aktif. Nonaktifkan mekanik terlebih dahulu sebelum menghapusnya.');
-        }
-
         if (! $result['deleted']) {
+            AuditLog::record('mechanic.deleted', 'mechanic', $mechanic, 'blocked', ['reason' => $result['reason']]);
+
+            if ($result['reason'] === 'active') {
+                return redirect()->route('mechanics.index')
+                    ->with('error', 'Mekanik masih aktif. Nonaktifkan mekanik terlebih dahulu sebelum menghapusnya.');
+            }
+
             return redirect()->route('mechanics.index')
                 ->with('error', 'Mekanik tidak dapat dihapus karena sudah digunakan pada work order.');
         }
+
+        AuditLog::record('mechanic.deleted', 'mechanic', $mechanic);
 
         return redirect()->route('mechanics.index')->with('success', 'Mekanik berhasil dihapus.');
     }

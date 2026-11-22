@@ -10,7 +10,7 @@
             'approved' => ['Disetujui', 'bg-teal-50 text-teal-700'],
             'rejected' => ['Ditolak', 'bg-red-50 text-red-700'],
         ];
-        $statusLabels = ['in_progress' => 'Dalam proses', 'completed' => 'Selesai'];
+        $statusLabels = ['in_progress' => 'Dalam proses', 'completed' => 'Selesai', 'cancelled' => 'Dibatalkan'];
         $resubmitMode = $editWorkOrder !== null && old('resubmit') === '1';
         $editMode = $editWorkOrder !== null && !$resubmitMode;
         $autoOpenModal = $errors->any() && old('work_order_form') === '1';
@@ -47,6 +47,9 @@
             @if (session('success'))
                 <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}
                 </div>
+            @endif
+            @if ($errors->cancel->any())
+                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->cancel->first() }}</div>
             @endif
             @if ($errors->any() && !$autoOpenModal)
                 <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->first() }}</div>
@@ -100,6 +103,12 @@
                                             class="inline-flex rounded-md px-2.5 py-1 text-xs font-medium {{ $approvalClass }}">{{ $approvalLabel }}</span>
                                     </td>
                                     <td class="px-4 py-4">{{ $statusLabels[$workOrder->status] ?? $workOrder->status }}
+                                        @if ($workOrder->status === 'cancelled' && $workOrder->cancel_reason)
+                                            <span class="mt-1 block text-xs text-red-700">Alasan: {{ $workOrder->cancel_reason }}</span>
+                                        @endif
+                                        @if ($workOrder->wo_status_approval === 'rejected' && ($rejectionReasons[$workOrder->wo_number] ?? null))
+                                            <span class="mt-1 block text-xs text-red-700">Ditolak: {{ $rejectionReasons[$workOrder->wo_number] }}</span>
+                                        @endif
                                     </td>
                                     <td class="px-4 py-4">
                                         <div class="flex justify-end gap-3">
@@ -127,15 +136,12 @@
                                                         class="font-medium text-teal-700 hover:underline">Selesaikan</button>
                                                 @endcan
                                             @endif
-                                            @if ($workOrder->status !== 'completed')
-                                                @can('work-orders.delete')
-                                                    <form method="POST"
-                                                        action="{{ route('work_orders.destroy', $workOrder->wo_number) }}"
-                                                        onsubmit="return confirm('Hapus work order ini?')">
-                                                        @csrf @method('DELETE')
-                                                        <button type="submit"
-                                                            class="font-medium text-red-700 hover:underline">Hapus</button>
-                                                    </form>
+                                            @if (! in_array($workOrder->status, ['completed', 'cancelled'], true))
+                                                @can('work-orders.cancel')
+                                                    <button type="button" data-cancel-open="work-order-cancel-modal"
+                                                        data-cancel-action="{{ route('work_orders.cancel', $workOrder->wo_number) }}"
+                                                        data-cancel-label="{{ $workOrder->wo_number }}"
+                                                        class="font-medium text-red-700 hover:underline">Batalkan</button>
                                                 @endcan
                                             @endif
                                         </div>
@@ -325,7 +331,7 @@
         </form>
     </dialog>
 
-    <script>
+    <script nonce="{{ $cspNonce }}">
         (() => {
             const modal = document.getElementById('work-order-modal');
             const form = document.getElementById('work-order-form');
@@ -616,4 +622,8 @@
             }
         })();
     </script>
+
+    @can('work-orders.cancel')
+        <x-cancel-modal id="work-order-cancel-modal" title="Batalkan work order" />
+    @endcan
 @endsection

@@ -8,7 +8,7 @@
 
         @include('layouts.verhis')
 
-        <script>
+        <script nonce="{{ $cspNonce }}">
             (() => {
                 const modal = document.getElementById('release-history-modal');
                 if (!modal) return;

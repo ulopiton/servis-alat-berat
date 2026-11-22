@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -62,6 +63,22 @@ class DriverController extends Controller
         return redirect()->route('drivers.index')->with('success', 'Data driver berhasil diperbarui.');
     }
 
+    public function toggleActive(Request $request, int $driver): RedirectResponse
+    {
+        abort_unless($request->user()->can('drivers.update'), 403);
+
+        $active = DB::transaction(function () use ($driver): bool {
+            $current = DB::table('drivers')->where('id_driver', $driver)->lockForUpdate()->first(['is_active']);
+            abort_if($current === null, 404);
+            DB::table('drivers')->where('id_driver', $driver)->update(['is_active' => ! $current->is_active]);
+
+            return ! $current->is_active;
+        });
+        AuditLog::record('driver.active_toggled', 'driver', $driver, 'success', ['is_active' => $active]);
+
+        return redirect()->route('drivers.index')->with('success', $active ? 'Driver diaktifkan.' : 'Driver dinonaktifkan.');
+    }
+
     public function destroy(Request $request, int $driver): RedirectResponse
     {
         abort_unless($request->user()->can('drivers.delete'), 403);
@@ -83,9 +100,13 @@ class DriverController extends Controller
         });
 
         if (! $result['deleted']) {
+            AuditLog::record('driver.deleted', 'driver', $driver, 'blocked', ['reason' => 'active']);
+
             return redirect()->route('drivers.index')
                 ->with('error', 'Driver masih aktif. Nonaktifkan driver terlebih dahulu sebelum menghapusnya.');
         }
+
+        AuditLog::record('driver.deleted', 'driver', $driver, 'success', ['unassigned_vehicles' => $result['unassigned_vehicles']]);
 
         $message = 'Driver berhasil dihapus.';
         if ($result['unassigned_vehicles'] > 0) {

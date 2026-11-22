@@ -12,17 +12,30 @@ class RolePermissionSeeder extends Seeder
 {
     public const MATRIX = [
         'dashboard' => ['view'],
-        'service-requests' => ['view', 'create', 'update', 'submit', 'delete'],
+        'service-requests' => ['view', 'create', 'update', 'cancel'],
         'approvals' => ['view', 'approve'],
-        'work-orders' => ['view', 'create', 'update', 'delete'],
+        'work-orders' => ['view', 'create', 'update', 'cancel'],
         'items' => ['view', 'create', 'update', 'delete'],
-        'stock-movements' => ['view', 'create', 'update', 'delete'],
+        'stock-movements' => ['view', 'create'],
         'vehicles' => ['view', 'create', 'update', 'delete'],
         'mechanics' => ['view', 'create', 'update', 'delete'],
         'drivers' => ['view', 'create', 'update', 'delete'],
         'reports' => ['view', 'export'],
         'users' => ['view', 'create', 'update', 'delete'],
         'roles' => ['manage'],
+    ];
+
+    /**
+     * Admin never approves, manages roles, or hard-deletes master data (deactivate instead).
+     */
+    public const ADMIN_EXCLUDED = [
+        'roles.manage',
+        'approvals.view',
+        'approvals.approve',
+        'items.delete',
+        'vehicles.delete',
+        'mechanics.delete',
+        'drivers.delete',
     ];
 
     public function run(): void
@@ -33,7 +46,7 @@ class RolePermissionSeeder extends Seeder
         $admin = Role::findOrCreate('admin', 'web');
         $accounting = Role::findOrCreate('accounting', 'web');
         $superAdmin = Role::findOrCreate('super_admin', 'web');
-        $admin->syncPermissions($permissions->reject(fn (Permission $permission) => $permission->name === 'roles.manage'));
+        $admin->syncPermissions($permissions->reject(fn (Permission $permission) => in_array($permission->name, self::ADMIN_EXCLUDED, true)));
         $accounting->syncPermissions($permissions->filter(fn (Permission $permission) => in_array($permission->name, [
             'dashboard.view', 'service-requests.view', 'approvals.view', 'approvals.approve', 'work-orders.view', 'items.view', 'stock-movements.view', 'drivers.view', 'reports.view', 'reports.export', 'users.view',
         ], true)));

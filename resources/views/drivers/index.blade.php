@@ -78,9 +78,17 @@
                                                         <x-icon name="edit" class="h-4 w-4" /> Edit
                                                     </button>
                                                 @endcan
+                                                @can('drivers.update')
+                                                    <form method="POST" action="{{ route('drivers.toggle-active', $driver->id_driver) }}"
+                                                        data-confirm="{{ $driver->is_active ? 'Nonaktifkan driver ini?' : 'Aktifkan driver ini?' }}">
+                                                        @csrf
+                                                        @method('PATCH')
+                                                        <button type="submit" class="btn-edit">{{ $driver->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                                    </form>
+                                                @endcan
                                                 @can('drivers.delete')
                                                     <form method="POST" action="{{ route('drivers.destroy', $driver->id_driver) }}"
-                                                        onsubmit="return confirm('Hapus driver ini?')">
+                                                        data-confirm="Hapus driver ini?">
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="submit" class="btn-hapus"><x-icon name="hapus" class="h-4 w-4" /> Hapus</button>
@@ -162,7 +170,7 @@
             @endforeach
         @endcan
 
-        <script>
+        <script nonce="{{ $cspNonce }}">
             document.querySelectorAll('[data-modal-open]').forEach((button) => {
                 button.addEventListener('click', () => document.getElementById(button.dataset.modalOpen)?.showModal());
             });

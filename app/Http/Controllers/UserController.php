@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
+use App\Services\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -20,22 +23,24 @@ class UserController extends Controller
     {
         $search = trim((string) $request->query('search', ''));
 
-        $users = \App\Models\User::query()
+        abort_unless(auth()->user()->can('users.view'), 403);
+        $users = User::query()
             ->with('roles:id,name')
             ->select('id_user', 'username', 'role', 'created_at', 'updated_at')
-            ->when($search !== '', fn($query) => $query->where('username', 'like', "%{$search}%"))
+            ->when(! $this->actorIsSuperAdmin(), fn ($query) => $query->where('role', '!=', 'super_admin'))
+            ->when($search !== '', fn ($query) => $query->where('username', 'like', "%{$search}%"))
             ->orderBy('username')
             ->paginate(10)
             ->withQueryString();
-        abort_unless(auth()->user()->can('users.view'), 403);
 
-        return view('users.index', ['users' => $users, 'search' => $search, 'roles' => Role::query()->orderBy('name')->get()]);
+        return view('users.index', ['users' => $users, 'search' => $search, 'roles' => $this->assignableRoles()]);
     }
 
     public function create(): View
     {
         abort_unless(auth()->user()->can('users.create'), 403);
-        return view('users.create', ['roles' => Role::query()->orderBy('name')->get()]);
+
+        return view('users.create', ['roles' => $this->assignableRoles()]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -44,7 +49,7 @@ class UserController extends Controller
         $validated = $request->validate([
             'username' => ['required', 'string', 'max:20', 'unique:users,username'],
             'password' => ['required', 'string', 'min:8', 'max:72'],
-            'role' => ['required', Rule::exists('roles', 'name')->where('guard_name', 'web')],
+            'role' => ['required', Rule::in($this->assignableRoles()->pluck('name')->all())],
         ]);
 
         $actorId = Auth::id();
@@ -70,7 +75,7 @@ class UserController extends Controller
                 ]);
             }
 
-            \App\Models\User::query()->findOrFail($userId)->syncRoles([$validated['role']]);
+            User::query()->findOrFail($userId)->syncRoles([$validated['role']]);
         });
 
         return redirect()->route('users.index')->with('success', 'User berhasil ditambahkan.');
@@ -79,15 +84,16 @@ class UserController extends Controller
     public function edit(int $user): View
     {
         abort_unless(auth()->user()->can('users.update'), 403);
-        $user = \App\Models\User::query()->with('roles:id,name')->where('id_user', $user)->firstOrFail();
+        $this->assertManageable($user);
+        $user = User::query()->with('roles:id,name')->where('id_user', $user)->firstOrFail();
 
-        return view('users.edit', ['user' => $user, 'roles' => Role::query()->orderBy('name')->get()]);
+        return view('users.edit', ['user' => $user, 'roles' => $this->assignableRoles()]);
     }
 
     public function update(Request $request, int $user): RedirectResponse
     {
         abort_unless(auth()->user()->can('users.update'), 403);
-        abort_unless(DB::table('users')->where('id_user', $user)->exists(), 404);
+        $this->assertManageable($user);
 
         $validated = $request->validate([
             'username' => [
@@ -97,8 +103,12 @@ class UserController extends Controller
                 Rule::unique('users', 'username')->ignore($user, 'id_user'),
             ],
             'password' => ['nullable', 'string', 'min:8', 'max:72'],
-            'role' => ['required', Rule::exists('roles', 'name')->where('guard_name', 'web')],
+            'role' => ['required', Rule::in($this->assignableRoles()->pluck('name')->all())],
         ]);
+
+        if ($validated['role'] !== 'super_admin' && $this->isLastSuperAdmin($user)) {
+            return back()->withInput()->withErrors(['role' => 'Super Admin terakhir tidak dapat diubah rolenya.']);
+        }
 
         $changes = [
             'username' => $validated['username'],
@@ -107,7 +117,7 @@ class UserController extends Controller
             'updated_at' => now(),
         ];
 
-        if (!empty($validated['password'])) {
+        if (! empty($validated['password'])) {
             $changes['password'] = Hash::make($validated['password']);
         }
 
@@ -119,7 +129,7 @@ class UserController extends Controller
             abort_if($current === null, 404);
 
             DB::table('users')->where('id_user', $user)->update($changes);
-            \App\Models\User::query()->findOrFail($user)->syncRoles([$validated['role']]);
+            User::query()->findOrFail($user)->syncRoles([$validated['role']]);
         });
 
         return redirect()->route('users.index')->with('success', 'User berhasil diperbarui.');
@@ -128,6 +138,19 @@ class UserController extends Controller
     public function destroy(int $user): RedirectResponse
     {
         abort_unless(auth()->user()->can('users.delete'), 403);
+        $this->assertManageable($user);
+
+        if ($user === (int) Auth::id()) {
+            AuditLog::record('user.deleted', 'user', $user, 'blocked', ['reason' => 'self']);
+
+            return redirect()->route('users.index')->with('error', 'Anda tidak dapat menghapus akun Anda sendiri.');
+        }
+        if ($this->isLastSuperAdmin($user)) {
+            AuditLog::record('user.deleted', 'user', $user, 'blocked', ['reason' => 'last_super_admin']);
+
+            return redirect()->route('users.index')->with('error', 'Super Admin terakhir tidak dapat dihapus.');
+        }
+
         $deleted = DB::transaction(function () use ($user): bool {
             $current = DB::table('users')
                 ->where('id_user', $user)
@@ -144,12 +167,50 @@ class UserController extends Controller
             return true;
         });
 
-        if (!$deleted) {
+        if (! $deleted) {
+            AuditLog::record('user.deleted', 'user', $user, 'blocked', ['reason' => 'referenced']);
+
             return redirect()->route('users.index')
                 ->with('error', 'User tidak dapat dihapus karena masih digunakan pada data operasional.');
         }
 
+        AuditLog::record('user.deleted', 'user', $user);
+
         return redirect()->route('users.index')->with('success', 'User berhasil dihapus.');
+    }
+
+    private function actorIsSuperAdmin(): bool
+    {
+        return (string) auth()->user()?->role === 'super_admin' || auth()->user()?->hasRole('super_admin') === true;
+    }
+
+    /**
+     * Roles the current actor may assign. Only a Super Admin may grant or manage Super Admin.
+     *
+     * @return Collection<int, Role>
+     */
+    private function assignableRoles(): Collection
+    {
+        return Role::query()
+            ->where('guard_name', 'web')
+            ->when(! $this->actorIsSuperAdmin(), fn ($query) => $query->whereIn('name', ['admin', 'accounting']))
+            ->orderBy('name')
+            ->get();
+    }
+
+    /** 404 for missing users, 403 when a non-Super Admin targets a Super Admin account. */
+    private function assertManageable(int $user): void
+    {
+        $role = DB::table('users')->where('id_user', $user)->value('role');
+        abort_if($role === null, 404);
+        abort_if($role === 'super_admin' && ! $this->actorIsSuperAdmin(), 403);
+    }
+
+    private function isLastSuperAdmin(int $user): bool
+    {
+        $isSuperAdmin = DB::table('users')->where('id_user', $user)->where('role', 'super_admin')->exists();
+
+        return $isSuperAdmin && DB::table('users')->where('role', 'super_admin')->where('id_user', '!=', $user)->doesntExist();
     }
 
     private function isReferencedByOperationalData(int $user): bool

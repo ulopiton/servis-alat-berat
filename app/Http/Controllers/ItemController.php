@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,7 @@ class ItemController extends Controller
                 'items.kategori_item',
                 'items.satuan_item',
                 'items.is_serialized',
+                'items.is_active',
                 DB::raw('COALESCE(unit_totals.stock, 0) as stock'),
                 DB::raw('COALESCE(unit_totals.reserved_stock, 0) as reserved_stock'),
                 DB::raw('COALESCE(unit_totals.available_stock, 0) as available_stock'),
@@ -201,6 +203,22 @@ class ItemController extends Controller
         return redirect()->route('items.index')->with('success', 'Suku cadang berhasil diperbarui.');
     }
 
+    public function toggleActive(string $item): RedirectResponse
+    {
+        abort_unless(auth()->user()->can('items.update'), 403);
+
+        $active = DB::transaction(function () use ($item): bool {
+            $current = DB::table('items')->where('code_item', $item)->lockForUpdate()->first(['is_active']);
+            abort_if($current === null, 404);
+            DB::table('items')->where('code_item', $item)->update(['is_active' => ! $current->is_active, 'updated_at' => now()]);
+
+            return ! $current->is_active;
+        });
+        AuditLog::record('item.active_toggled', 'item', $item, 'success', ['is_active' => $active]);
+
+        return redirect()->route('items.index')->with('success', $active ? 'Suku cadang diaktifkan.' : 'Suku cadang dinonaktifkan.');
+    }
+
     public function destroy(string $item): RedirectResponse
     {
         abort_unless(auth()->user()->can('items.delete'), 403);
@@ -239,14 +257,20 @@ class ItemController extends Controller
         });
 
         if ($result === 'has-stock') {
+            AuditLog::record('item.deleted', 'item', $item, 'blocked', ['reason' => $result]);
+
             return redirect()->route('items.index')
                 ->with('error', 'Suku cadang dengan stok tersedia atau dipesan tidak dapat dihapus.');
         }
 
         if ($result === 'referenced') {
+            AuditLog::record('item.deleted', 'item', $item, 'blocked', ['reason' => $result]);
+
             return redirect()->route('items.index')
                 ->with('error', 'Suku cadang tidak dapat dihapus karena sudah digunakan pada data operasional.');
         }
+
+        AuditLog::record('item.deleted', 'item', $item);
 
         return redirect()->route('items.index')->with('success', 'Suku cadang berhasil dihapus.');
     }

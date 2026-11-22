@@ -67,6 +67,7 @@
                                 <th scope="col" class="px-6 py-3">Nomor body</th>
                                 <th scope="col" class="px-6 py-3">Merek</th>
                                 <th scope="col" class="px-6 py-3">Driver</th>
+                                <th scope="col" class="px-6 py-3">Status</th>
                                 @if (auth()->user()->can('vehicles.update') || auth()->user()->can('vehicles.delete'))
                                     <th scope="col" class="px-6 py-3 text-right">Aksi</th>
                                 @endif
@@ -80,6 +81,11 @@
                                     <td class="px-6 py-4">{{ $vehicle->nomor_body }}</td>
                                     <td class="px-6 py-4">{{ $vehicle->merek_kendaraan }}</td>
                                     <td class="px-6 py-4">{{ $vehicle->nama_driver ?: 'Tidak ditetapkan' }}</td>
+                                    <td class="px-6 py-4">
+                                        <span class="rounded-full px-2.5 py-1 text-xs font-medium {{ $vehicle->is_active ? 'bg-teal-50 text-teal-700' : 'bg-gray-100 text-gray-600' }}">
+                                            {{ $vehicle->is_active ? 'Aktif' : 'Nonaktif' }}
+                                        </span>
+                                    </td>
                                     @if (auth()->user()->can('vehicles.update') || auth()->user()->can('vehicles.delete'))
                                         <td class="px-6 py-4">
                                             <div class="flex justify-end gap-3">
@@ -91,10 +97,18 @@
                                                         Edit
                                                     </button>
                                                 @endcan
+                                                @can('vehicles.update')
+                                                    <form method="POST" action="{{ route('vehicles.toggle-active', $vehicle->id_vehicle) }}"
+                                                        data-confirm="{{ $vehicle->is_active ? 'Nonaktifkan kendaraan ini?' : 'Aktifkan kendaraan ini?' }}">
+                                                        @csrf
+                                                        @method('PATCH')
+                                                        <button type="submit" class="btn-edit">{{ $vehicle->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                                    </form>
+                                                @endcan
                                                 @can('vehicles.delete')
                                                     <form method="POST"
                                                         action="{{ route('vehicles.destroy', $vehicle->id_vehicle) }}"
-                                                        onsubmit="return confirm('Hapus kendaraan ini?')">
+                                                        data-confirm="Hapus kendaraan ini?">
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="submit" class="btn-hapus">
@@ -109,7 +123,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ auth()->user()->can('vehicles.update') || auth()->user()->can('vehicles.delete') ? 6 : 5 }}"
+                                    <td colspan="{{ auth()->user()->can('vehicles.update') || auth()->user()->can('vehicles.delete') ? 7 : 6 }}"
                                         class="px-6 py-10 text-center text-gray-500">
                                         Belum ada kendaraan yang cocok.
                                     </td>
@@ -192,7 +206,7 @@
             </dialog>
         @endforeach
 
-        <script>
+        <script nonce="{{ $cspNonce }}">
             document.querySelectorAll('[data-modal-open]').forEach((button) => {
                 button.addEventListener('click', () => {
                     const modal = document.getElementById(button.dataset.modalOpen);
