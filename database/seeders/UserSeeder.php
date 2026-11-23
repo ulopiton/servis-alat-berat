@@ -17,8 +17,6 @@ class UserSeeder extends Seeder
 
         $accounts = [
             ['username' => 'super_admin', 'role' => 'super_admin'],
-            ['username' => 'admin', 'role' => 'admin'],
-            ['username' => 'accounting', 'role' => 'accounting'],
         ];
 
         $admin = null;

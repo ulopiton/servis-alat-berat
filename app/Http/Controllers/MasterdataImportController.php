@@ -59,10 +59,10 @@ class MasterdataImportController extends Controller
             'rules' => [
                 'plat_kendaraan' => ['required', 'string', 'max:11'],
                 'nomor_body' => ['required', 'string', 'max:11', 'unique:vehicles,nomor_body'],
-                'merek_kendaraan' => ['required', 'string', 'max:255'],
+                'merek_kendaraan' => ['nullable', 'string', 'max:255'],
                 'nama_driver' => ['nullable', 'string', 'max:255'],
             ],
-            'defaults' => ['nama_driver' => null],
+            'defaults' => ['nama_driver' => null], ['merek_kendaraan' => null],
             'unique_in_file' => ['plat_kendaraan', 'nomor_body'],
         ],
     ];

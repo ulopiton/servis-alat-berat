@@ -451,8 +451,16 @@ class WorkOrderController extends Controller
 
     private function newWorkOrderNumber(): string
     {
+        $prefix = 'WO'.now()->format('ymd');
+        $sequence = DB::table('work_orders')->where('wo_number', 'like', "{$prefix}%")->count() + 1;
+
+        abort_if($sequence > 999, 422, 'Batas 999 work order per hari sudah tercapai.');
+
         do {
-            $number = 'WO-'.now()->format('ymd').'-'.Str::upper(Str::random(9));
+            $number = $prefix
+                .Str::upper(Str::random(5))
+                .str_pad((string) $sequence, 3, '0', STR_PAD_LEFT)
+                .Str::upper(Str::random(4));
         } while (DB::table('work_orders')->where('wo_number', $number)->exists());
 
         return $number;

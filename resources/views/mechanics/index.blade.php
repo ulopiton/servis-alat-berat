@@ -93,7 +93,10 @@
                                                         data-confirm="{{ $mechanic->is_active ? 'Nonaktifkan mekanik ini?' : 'Aktifkan mekanik ini?' }}">
                                                         @csrf
                                                         @method('PATCH')
-                                                        <button type="submit" class="btn-edit">{{ $mechanic->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                                        <button type="submit" class="btn-edit">
+                                                            @if ($mechanic->is_active)<x-icon name="disable" class="h-4 w-4" />@endif
+                                                            {{ $mechanic->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                                        </button>
                                                     </form>
                                                 @endcan
                                                 @can('mechanics.delete')

@@ -13,7 +13,7 @@
                 </div>
                 @if (auth()->user()->can('service-requests.create'))
                     <button type="button" data-service-request-open
-                        class="rounded-lg bg-teal-600 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-teal-700">+
+                        class="rounded-lg bg-teal-700 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-teal-800">
                         Catat servis</button>
                 @endif
             </div>
@@ -31,10 +31,11 @@
                 @endforeach
             </div>
             <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                <form method="GET" action="{{ route('pengajuan') }}" class="flex gap-3 border-b border-gray-100 p-5">
+                <form method="GET" action="{{ route('pengajuan') }}" class="flex items-center gap-3 border-b border-gray-100 p-5">
                     @if ($status)
                         <input type="hidden" name="status" value="{{ $status }}">
                     @endif
+                    <x-icon name="search" class="h-6 w-6 shrink-0 stroke-1 fill-gray-500" />
                     <input name="search" type="search" value="{{ $search }}"
                         placeholder="Cari nomor, plat, atau keluhan"
                         class="w-full max-w-md rounded-lg border border-gray-200 px-3 py-2.5 text-sm">
@@ -77,15 +78,18 @@
                                             class="rounded-md px-2 py-1 text-xs font-medium {{ ['selesai' => 'bg-teal-50 text-teal-700', 'dibatalkan' => 'bg-red-50 text-red-700'][$serviceRequest->servis_status] ?? 'bg-amber-50 text-amber-700' }}">{{ ucfirst($serviceRequest->servis_status) }}</span>
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-4">
-                                        @if ($serviceRequest->servis_status === 'selesai' && auth()->user()->can('service-requests.create'))
-                                            <a href="{{ route('pengajuan.create', ['parent_request_number' => $serviceRequest->request_number]) }}"
-                                                class="inline-flex rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800">
-                                                Buat pengajuan lanjutan
-                                            </a>
-                                        @else
+                                        <div class="flex gap-2">
                                             <a href="{{ route('pengajuan.show', $serviceRequest->request_number) }}"
-                                                class="font-medium text-teal-700 hover:underline">Lihat detail</a>
-                                        @endif
+                                                class="inline-flex items-center gap-1 rounded-lg bg-gray-700 px-3 py-2 text-xs font-semibold text-white hover:bg-gray-800">
+                                                <x-icon name="search" class="h-4 w-4 fill-white" /> Lihat detail
+                                            </a>
+                                            @if ($serviceRequest->servis_status === 'selesai' && auth()->user()->can('service-requests.create'))
+                                                <a href="{{ route('pengajuan.create', ['parent_request_number' => $serviceRequest->request_number]) }}"
+                                                    class="inline-flex rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800">
+                                                    Buat pengajuan lanjutan
+                                                </a>
+                                            @endif
+                                        </div>
                                     </td>
                                 </tr>
                             @empty

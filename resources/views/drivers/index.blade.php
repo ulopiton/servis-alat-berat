@@ -83,7 +83,10 @@
                                                         data-confirm="{{ $driver->is_active ? 'Nonaktifkan driver ini?' : 'Aktifkan driver ini?' }}">
                                                         @csrf
                                                         @method('PATCH')
-                                                        <button type="submit" class="btn-edit">{{ $driver->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                                        <button type="submit" class="btn-edit">
+                                                            @if ($driver->is_active)<x-icon name="disable" class="h-4 w-4" />@endif
+                                                            {{ $driver->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                                        </button>
                                                     </form>
                                                 @endcan
                                                 @can('drivers.delete')

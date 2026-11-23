@@ -38,8 +38,8 @@
                 </div>
                 @can('work-orders.create')
                     <button type="button" data-work-order-create
-                        class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
-                        + Buat Work Order
+                        class="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800">
+                        Buat Work Order
                     </button>
                 @endcan
             </div>
@@ -59,6 +59,7 @@
                 <form method="GET" action="{{ route('work_orders.index') }}"
                     class="flex flex-col gap-3 border-b border-gray-100 p-5 sm:flex-row sm:items-center">
                     <label for="work-order-search" class="sr-only">Cari work order</label>
+                    <x-icon name="search" class="hidden h-6 w-6 shrink-0 stroke-1 fill-gray-500 sm:block" />
                     <input id="work-order-search" name="search" type="search" value="{{ $search }}"
                         placeholder="Cari nomor WO, pengajuan, keluhan, atau plat kendaraan"
                         class="block w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-700 sm:max-w-md">
@@ -265,9 +266,9 @@
                         @foreach ($oldItems as $rowIndex => $oldItem)
                             @php($selectedCatalogItem = $itemCatalog->firstWhere('code_item', $oldItem['code_item'] ?? ''))
                             <div data-item-row
-                                class="grid gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-[1fr_1fr_120px_auto]">
+                                class="grid gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_120px_auto]">
                                 <select name="items[{{ $rowIndex }}][code_item]" data-item-code required
-                                    class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                                    class="w-full min-w-0 truncate rounded-lg border border-gray-300 px-3 py-2 text-sm">
                                     <option value="">Pilih suku cadang</option>
                                     @foreach ($itemCatalog as $item)
                                         <option value="{{ $item->code_item }}"
@@ -279,7 +280,7 @@
                                 <select name="items[{{ $rowIndex }}][serial_number]" data-item-serial
                                     data-serial-url="{{ route('work_orders.item-serials', '__ITEM__') }}"
                                     @if (!$selectedCatalogItem?->is_serialized) hidden @endif
-                                    class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                                    class="w-full min-w-0 truncate rounded-lg border border-gray-300 px-3 py-2 text-sm">
                                     <option value="">Pilih nomor seri</option>
                                     @if ($selectedCatalogItem?->is_serialized && ($oldItem['serial_number'] ?? '') !== '')
                                         <option value="{{ $oldItem['serial_number'] }}" selected>{{ $oldItem['serial_number'] }}</option>
@@ -289,7 +290,7 @@
                                     min="1" value="{{ $oldItem['quantity'] ?? 1 }}" required
                                     class="rounded-lg border border-gray-300 px-3 py-2 text-sm" aria-label="Jumlah">
                                 <button type="button" data-remove-item
-                                    class="rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50">Hapus</button>
+                                    class="rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 sm:col-start-4">Hapus</button>
                             </div>
                         @endforeach
                     </div>
@@ -301,11 +302,15 @@
                 <div class="mt-5">
                     <label for="work-order-attachments"
                         class="mb-2 block text-sm font-medium text-gray-900">Lampiran</label>
-                    <input id="work-order-attachments" name="attachments[]" type="file" multiple
-                        accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
-                        class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-teal-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-teal-700">
-                    <p class="mt-1 text-xs text-gray-500">Maksimal 10 file, 10 MB per file. Format: PDF, gambar, Word, atau
-                        Excel.</p>
+                    <label for="work-order-attachments"
+                        class="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 p-5 text-center hover:bg-gray-100 focus-within:ring-2 focus-within:ring-teal-500">
+                        <input id="work-order-attachments" name="attachments[]" type="file" multiple
+                            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" class="sr-only">
+                        <span class="text-sm font-medium text-gray-700">Klik untuk memilih file atau seret ke sini</span>
+                        <span class="mt-1 text-xs text-gray-500">PDF, gambar, Word, atau Excel · Maksimal 10 file, 10 MB per
+                            file</span>
+                    </label>
+                    <ul data-attachment-list class="mt-2 space-y-1 text-sm text-gray-700"></ul>
                 </div>
             </div>
 
@@ -336,6 +341,21 @@
             const modal = document.getElementById('work-order-modal');
             const form = document.getElementById('work-order-form');
             const requestSelect = document.getElementById('work-order-request');
+            const attachmentInput = document.getElementById('work-order-attachments');
+            const attachmentList = document.querySelector('[data-attachment-list]');
+            const renderAttachments = () => {
+                attachmentList.replaceChildren();
+                Array.from(attachmentInput.files).forEach((file) => {
+                    const size = file.size >= 1048576
+                        ? `${(file.size / 1048576).toFixed(1)} MB`
+                        : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+                    const item = document.createElement('li');
+                    item.textContent = `${file.name} (${size})`;
+                    attachmentList.append(item);
+                });
+            };
+            attachmentInput.addEventListener('change', renderAttachments);
+            form.addEventListener('reset', () => setTimeout(renderAttachments));
             const createFields = document.querySelector('[data-create-fields]');
             const editFields = document.querySelector('[data-edit-fields]');
             const statusSelect = document.getElementById('work-order-status');
@@ -460,12 +480,12 @@
             document.querySelector('[data-add-item]')?.addEventListener('click', () => {
                 const row = document.createElement('div');
                 row.className =
-                    'grid gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-[1fr_1fr_120px_auto]';
+                    'grid gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_120px_auto]';
                 row.dataset.itemRow = '';
                 const code = document.createElement('select');
                 code.dataset.itemCode = '';
                 code.required = true;
-                code.className = 'rounded-lg border border-gray-300 px-3 py-2 text-sm';
+                code.className = 'w-full min-w-0 truncate rounded-lg border border-gray-300 px-3 py-2 text-sm';
                 code.add(new Option('Pilih suku cadang', ''));
                 itemCatalog.forEach((item) => {
                     const option = new Option(`${item.code} — ${item.name}`, item.code);
@@ -475,7 +495,7 @@
                 const serial = document.createElement('select');
                 serial.dataset.itemSerial = '';
                 serial.dataset.serialUrl = '{{ route('work_orders.item-serials', '__ITEM__') }}';
-                serial.className = 'rounded-lg border border-gray-300 px-3 py-2 text-sm';
+                serial.className = 'w-full min-w-0 truncate rounded-lg border border-gray-300 px-3 py-2 text-sm';
                 serial.hidden = true;
                 serial.add(new Option('Pilih nomor seri', ''));
                 const quantity = document.createElement('input');
@@ -490,7 +510,7 @@
                 remove.type = 'button';
                 remove.dataset.removeItem = '';
                 remove.textContent = 'Hapus';
-                remove.className = 'rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50';
+                remove.className = 'rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 sm:col-start-4';
                 row.append(code, serial, quantity, remove);
                 document.querySelector('[data-items-container]').append(row);
                 attachItemRow(row);

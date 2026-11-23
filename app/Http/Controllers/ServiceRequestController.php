@@ -244,8 +244,16 @@ class ServiceRequestController extends Controller
 
     private function newRequestNumber(): string
     {
+        $prefix = 'SRV'.now()->format('ymd');
+        $sequence = DB::table('service_requests')->where('request_number', 'like', "{$prefix}%")->count() + 1;
+
+        abort_if($sequence > 99, 422, 'Batas 99 pengajuan servis per hari sudah tercapai.');
+
         do {
-            $requestNumber = 'SRV-'.now()->format('ymd').'-'.Str::upper(Str::random(9));
+            $requestNumber = $prefix
+                .Str::upper(Str::random(5))
+                .str_pad((string) $sequence, 2, '0', STR_PAD_LEFT)
+                .Str::upper(Str::random(4));
         } while (DB::table('service_requests')->where('request_number', $requestNumber)->exists());
 
         return $requestNumber;

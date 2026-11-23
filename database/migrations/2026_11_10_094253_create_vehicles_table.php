@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id('id_vehicle');
             $table->string('plat_kendaraan', 11)->unique();
             $table->string('nomor_body', 11)->unique();
-            $table->string('merek_kendaraan');
+            $table->string('merek_kendaraan')->nullable();
             $table->unsignedBigInteger('id_driver')->nullable();
             // Deactivated instead of deleted so reported history stays intact.
             $table->boolean('is_active')->default(true);

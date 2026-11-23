@@ -21,10 +21,6 @@ class DatabaseSeeder extends Seeder
         if (app()->environment('local', 'testing')) {
             $this->call([
                 UserSeeder::class,
-                DriverSeeder::class,
-                VehicleSeeder::class,
-                ItemSeeder::class,
-                MechanicSeeder::class,
             ]);
         }
     }

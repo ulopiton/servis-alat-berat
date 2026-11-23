@@ -13,6 +13,7 @@ use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VehicleController;
 use App\Http\Controllers\WorkOrderController;
+use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -24,7 +25,7 @@ Route::middleware('guest')->group(function () {
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
-Route::middleware(['auth', 'throttle:mutations'])->group(function () {
+Route::middleware(['auth', EnsureUserIsActive::class, 'throttle:mutations'])->group(function () {
     Route::post('/api/masterdata/{entity}/import', [MasterdataImportController::class, 'store'])
         ->middleware(['throttle:import', 'permission:vehicles.create|items.create|mechanics.create|drivers.create'])
         ->name('masterdata.import');
@@ -103,6 +104,7 @@ Route::middleware(['auth', 'throttle:mutations'])->group(function () {
     Route::post('/users', [UserController::class, 'store'])->middleware('permission:users.create')->name('users.store');
     Route::get('/users/{user}/edit', [UserController::class, 'edit'])->middleware('permission:users.update')->name('users.edit');
     Route::put('/users/{user}', [UserController::class, 'update'])->middleware('permission:users.update')->name('users.update');
+    Route::patch('/users/{user}/active', [UserController::class, 'toggleActive'])->middleware('permission:users.update')->name('users.toggle-active');
     Route::delete('/users/{user}', [UserController::class, 'destroy'])->middleware('permission:users.delete')->name('users.destroy');
     Route::get('/permission-matrix', [UserController::class, 'permissions'])->middleware('permission:roles.manage')->name('permissions.index');
     Route::put('/permission-matrix/{role}', [UserController::class, 'updatePermissions'])->middleware('permission:roles.manage')->name('permissions.update');

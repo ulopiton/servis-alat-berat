@@ -36,6 +36,7 @@ class RolePermissionSeeder extends Seeder
         'vehicles.delete',
         'mechanics.delete',
         'drivers.delete',
+        'users.delete',
     ];
 
     public function run(): void

@@ -117,7 +117,10 @@
                                                     data-confirm="{{ $item->is_active ? 'Nonaktifkan suku cadang ini?' : 'Aktifkan suku cadang ini?' }}">
                                                     @csrf
                                                     @method('PATCH')
-                                                    <button type="submit" class="btn-edit">{{ $item->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                                    <button type="submit" class="btn-edit">
+                                                        @if ($item->is_active)<x-icon name="disable" class="h-4 w-4" />@endif
+                                                        {{ $item->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                                    </button>
                                                 </form>
                                             @endcan
                                             @can('items.delete')

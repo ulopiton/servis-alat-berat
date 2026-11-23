@@ -47,6 +47,15 @@ class AuthController extends Controller
 
         $user = Auth::user();
 
+        if (! $user->is_active) {
+            Auth::logout();
+            $request->session()->invalidate();
+
+            return back()
+                ->withErrors(['username' => 'Akun dinonaktifkan. Hubungi administrator.'])
+                ->onlyInput('username');
+        }
+
         if (! in_array($user->role, ['super_admin', 'admin', 'accounting'], true)) {
             report(new \RuntimeException(sprintf(
                 'Login ditolak: pengguna "%s" memiliki role tak dikenal "%s".',

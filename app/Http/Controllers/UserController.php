@@ -26,7 +26,7 @@ class UserController extends Controller
         abort_unless(auth()->user()->can('users.view'), 403);
         $users = User::query()
             ->with('roles:id,name')
-            ->select('id_user', 'username', 'role', 'created_at', 'updated_at')
+            ->select('id_user', 'username', 'role', 'is_active', 'created_at', 'updated_at')
             ->when(! $this->actorIsSuperAdmin(), fn ($query) => $query->where('role', '!=', 'super_admin'))
             ->when($search !== '', fn ($query) => $query->where('username', 'like', "%{$search}%"))
             ->orderBy('username')
@@ -133,6 +133,40 @@ class UserController extends Controller
         });
 
         return redirect()->route('users.index')->with('success', 'User berhasil diperbarui.');
+    }
+
+    public function toggleActive(int $user): RedirectResponse
+    {
+        abort_unless(auth()->user()->can('users.update'), 403);
+        $this->assertManageable($user);
+
+        $isActive = (bool) DB::table('users')->where('id_user', $user)->value('is_active');
+
+        if ($isActive && $user === (int) Auth::id()) {
+            AuditLog::record('user.active_toggled', 'user', $user, 'blocked', ['reason' => 'self']);
+
+            return redirect()->route('users.index')->with('error', 'Anda tidak dapat menonaktifkan akun Anda sendiri.');
+        }
+        if ($isActive && $this->isLastSuperAdmin($user)) {
+            AuditLog::record('user.active_toggled', 'user', $user, 'blocked', ['reason' => 'last_super_admin']);
+
+            return redirect()->route('users.index')->with('error', 'Super Admin terakhir tidak dapat dinonaktifkan.');
+        }
+
+        $active = DB::transaction(function () use ($user): bool {
+            $current = DB::table('users')->where('id_user', $user)->lockForUpdate()->first(['is_active']);
+            abort_if($current === null, 404);
+            DB::table('users')->where('id_user', $user)->update([
+                'is_active' => ! $current->is_active,
+                'updated_by' => Auth::id(),
+                'updated_at' => now(),
+            ]);
+
+            return ! $current->is_active;
+        });
+        AuditLog::record('user.active_toggled', 'user', $user, 'success', ['is_active' => $active]);
+
+        return redirect()->route('users.index')->with('success', $active ? 'User diaktifkan.' : 'User dinonaktifkan.');
     }
 
     public function destroy(int $user): RedirectResponse

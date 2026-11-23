@@ -25,7 +25,7 @@
                             :columns="[
                                 ['key' => 'plat_kendaraan', 'label' => 'Plat Kendaraan', 'aliases' => ['Plat', 'Nomor Polisi'], 'required' => true, 'type' => 'string', 'example' => 'BE 6234 USW'],
                                 ['key' => 'nomor_body', 'label' => 'Nomor Body', 'required' => true, 'type' => 'string', 'example' => 'BD-TYT-001'],
-                                ['key' => 'merek_kendaraan', 'label' => 'Merek Kendaraan', 'aliases' => ['Merek', 'Kendaraan'], 'required' => true, 'type' => 'string', 'example' => 'Toyota Innova Reborn'],
+                                ['key' => 'merek_kendaraan', 'label' => 'Merek Kendaraan', 'aliases' => ['Merek', 'Kendaraan'], 'required' => false, 'type' => 'string', 'example' => 'Toyota Innova Reborn'],
                                 ['key' => 'nama_driver', 'label' => 'Driver', 'aliases' => ['Nama Driver'], 'required' => false, 'type' => 'string', 'example' => '-'],
                             ]" />
                     </div>
@@ -102,7 +102,10 @@
                                                         data-confirm="{{ $vehicle->is_active ? 'Nonaktifkan kendaraan ini?' : 'Aktifkan kendaraan ini?' }}">
                                                         @csrf
                                                         @method('PATCH')
-                                                        <button type="submit" class="btn-edit">{{ $vehicle->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                                        <button type="submit" class="btn-edit">
+                                                            @if ($vehicle->is_active)<x-icon name="disable" class="h-4 w-4" />@endif
+                                                            {{ $vehicle->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                                        </button>
                                                     </form>
                                                 @endcan
                                                 @can('vehicles.delete')

@@ -49,4 +49,5 @@ return new class extends Migration
     {
         // Permission changes are intentionally not reverted; re-run RolePermissionSeeder to reset.
     }
+    
 };

@@ -49,6 +49,7 @@
                                 <th scope="col" class="px-6 py-3">No.</th>
                                 <th scope="col" class="px-6 py-3">Username</th>
                                 <th scope="col" class="px-6 py-3">Role</th>
+                                <th scope="col" class="px-6 py-3">Status</th>
                                 <th scope="col" class="px-6 py-3">Dibuat</th>
                                 <th scope="col" class="px-6 py-3 text-right">Aksi</th>
                             </tr>
@@ -62,6 +63,11 @@
                                         {{ $user->roles->pluck('name')->map(fn($role) => ucfirst(str_replace('_', ' ', $role)))->join(', ') ?: 'Belum ada role' }}
                                     </td>
                                     <td class="px-6 py-4">
+                                        <span class="rounded-full px-2.5 py-1 text-xs font-medium {{ $user->is_active ? 'bg-teal-50 text-teal-700' : 'bg-gray-100 text-gray-600' }}">
+                                            {{ $user->is_active ? 'Aktif' : 'Nonaktif' }}
+                                        </span>
+                                    </td>
+                                    <td class="px-6 py-4">
                                         {{ $user->created_at ? \Illuminate\Support\Carbon::parse($user->created_at)->format('d M Y H:i') : '-' }}
                                     </td>
                                     <td class="px-6 py-4">
@@ -70,6 +76,17 @@
                                                 <button type="button" data-modal-open="edit-user-modal-{{ $user->id_user }}"
                                                     class="btn-edit"><x-icon name="edit" class="h-4 w-4" /> Edit
                                                 </button>
+                                            @endcan
+                                            @can('users.update')
+                                                <form method="POST" action="{{ route('users.toggle-active', $user->id_user) }}"
+                                                    data-confirm="{{ $user->is_active ? 'Nonaktifkan user ini?' : 'Aktifkan user ini?' }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button type="submit" class="btn-edit">
+                                                        @if ($user->is_active)<x-icon name="disable" class="h-4 w-4" />@endif
+                                                        {{ $user->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                                    </button>
+                                                </form>
                                             @endcan
                                             @can('users.delete')
                                                 <form method="POST" action="{{ route('users.destroy', $user->id_user) }}"
@@ -85,7 +102,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="5" class="px-6 py-10 text-center text-gray-500">
+                                    <td colspan="6" class="px-6 py-10 text-center text-gray-500">
                                         Belum ada user yang cocok.
                                     </td>
                                 </tr>
