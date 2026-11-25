@@ -69,6 +69,10 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'throttle:mutations'])->gr
     Route::get('/work-orders/items/{item}/serials', [WorkOrderController::class, 'itemSerials'])
         ->middleware('permission:work-orders.create')->name('work_orders.item-serials');
     Route::get('/approvals', [ApprovalController::class, 'index'])->middleware('permission:approvals.view')->name('approvals.index');
+    Route::get('/approvals/pending-summary', [ApprovalController::class, 'pendingSummary'])
+        ->middleware('permission:approvals.view')->name('approvals.pending-summary');
+    Route::get('/approvals/{workOrder}/attachments/{attachment}', [ApprovalController::class, 'attachment'])
+        ->middleware('permission:approvals.view')->whereNumber('attachment')->name('approvals.attachment');
     Route::post('/approvals/{workOrder}/decision', [ApprovalController::class, 'decide'])
         ->middleware(['throttle:approvals', 'permission:approvals.approve'])->name('approvals.decide');
 

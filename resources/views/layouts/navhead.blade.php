@@ -81,13 +81,10 @@
                 class="inline-flex items-center rounded-lg p-2 text-sm text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200 md:hidden"
                 type="button" data-drawer-target="drawer-navigation" data-drawer-show="drawer-navigation"
                 aria-controls="drawer-navigation" aria-label="Buka menu navigasi">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24">
-                    <path fill="currentColor"
-                        d="M3 17h18a1 1 0 0 1 .117 1.993L21 19H3a1 1 0 0 1-.117-1.993zh18zm0-6l18-.002a1 1 0 0 1 .117 1.993l-.117.007L3 13a1 1 0 0 1-.117-1.993zl18-.002zm0-6h18a1 1 0 0 1 .117 1.993L21 7H3a1 1 0 0 1-.117-1.993zh18z" />
-                </svg>
+                <x-icon name="menu" class="w-5 h-5" />
             </button>
             <a href="{{ route('home') }}" class="text-sm font-medium text-gray-500 hover:text-teal-700">
-                Alat Berat
+                Workshop
             </a>
             @if ($breadcrumbs !== [])
                 <nav aria-label="Breadcrumb" class="hidden min-w-0 items-center gap-2 text-sm sm:flex">
@@ -110,20 +107,63 @@
                 </nav>
             @endif
             @auth
+                @php
+                    $usernameWords = preg_split('/[\s_.\-]+/', trim((string) auth()->user()->username), -1, PREG_SPLIT_NO_EMPTY);
+                    $userInitials = count($usernameWords) > 1
+                        ? mb_substr($usernameWords[0], 0, 1).mb_substr($usernameWords[1], 0, 1)
+                        : mb_substr($usernameWords[0] ?? '?', 0, 2);
+                    $userInitials = mb_strtoupper($userInitials);
+                    $userRoleLabel = auth()->user()->getRoleNames()->map(fn($role) => ucfirst(str_replace('_', ' ', $role)))->join(', ') ?: 'Tanpa role';
+                @endphp
                 <div class="ml-auto flex items-center gap-3">
-                    <div class="text-right">
-                        <p class="text-sm font-medium text-gray-900">{{ auth()->user()->username }}</p>
-                        <p class="text-xs text-gray-500">
-                            {{ auth()->user()->getRoleNames()->map(fn($role) => ucfirst(str_replace('_', ' ', $role)))->join(', ') ?: 'Tanpa role' }}
-                        </p>
+                    @can('approvals.view')
+                        @php
+                            $pendingApprovalCount = \Illuminate\Support\Facades\DB::table('work_orders')
+                                ->where('wo_status_approval', 'submitted')
+                                ->where('wo_status', 'proccessed')
+                                ->count();
+                        @endphp
+                        <div data-approval-notifications data-endpoint="{{ route('approvals.pending-summary') }}">
+                            <button type="button" id="notification-button" data-dropdown-toggle="notif-dropdown"
+                                data-dropdown-placement="bottom-end" aria-haspopup="true"
+                                aria-label="Notifikasi approval"
+                                class="relative flex h-9 w-9 items-center justify-center rounded-full text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200">
+                                <x-icon name="bell" class="h-5 w-5" />
+                                <x-notification-badge :count="$pendingApprovalCount" class="absolute -right-1 -top-1" />
+                            </button>
+                            <div id="notif-dropdown"
+                                class="z-50 hidden w-80 divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white shadow-lg">
+                                <div class="px-4 py-3 text-sm font-medium text-gray-900">Menunggu Approval</div>
+                                <ul data-notification-list class="max-h-72 divide-y divide-gray-100 overflow-y-auto"></ul>
+                                <p data-notification-empty
+                                    class="px-4 py-4 text-sm text-gray-500 {{ $pendingApprovalCount > 0 ? 'hidden' : '' }}">
+                                    Tidak ada approval yang menunggu.</p>
+                                <a href="{{ route('approvals.index') }}"
+                                    class="block px-4 py-2 text-center text-sm font-medium text-teal-700 hover:bg-gray-100">Lihat
+                                    semua</a>
+                            </div>
+                        </div>
+                    @endcan
+                    <button type="button" id="user-menu-button" data-dropdown-toggle="user-dropdown"
+                        data-dropdown-placement="bottom-end" aria-haspopup="true" aria-label="Menu pengguna"
+                        class="flex items-center rounded-full focus:outline-none focus:ring-2 focus:ring-gray-200">
+                        <span
+                            class="flex h-9 w-9 items-center justify-center rounded-full bg-teal-700 text-sm font-semibold text-white">{{ $userInitials }}</span>
+                    </button>
+                    <div id="user-dropdown"
+                        class="z-50 hidden w-56 divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white shadow-lg">
+                        <div class="px-4 py-3">
+                            <p class="truncate text-sm font-medium text-gray-900">{{ auth()->user()->username }}</p>
+                            <p class="truncate text-xs text-gray-500">{{ $userRoleLabel }}</p>
+                        </div>
+                        <form method="POST" action="{{ route('logout') }}" class="py-1">
+                            @csrf
+                            <button type="submit"
+                                class="w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-gray-100">
+                                Keluar
+                            </button>
+                        </form>
                     </div>
-                    <form method="POST" action="{{ route('logout') }}">
-                        @csrf
-                        <button type="submit"
-                            class="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                            Keluar
-                        </button>
-                    </form>
                 </div>
             @endauth
         </div>

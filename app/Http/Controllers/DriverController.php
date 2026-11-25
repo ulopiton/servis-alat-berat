@@ -33,7 +33,7 @@ class DriverController extends Controller
         abort_unless($request->user()->can('drivers.create'), 403);
         $validated = $request->validateWithBag('driver', [
             'nama_driver' => ['required', 'string', 'max:255', 'unique:drivers,nama_driver'],
-            'nik_driver' => ['required', 'string', 'max:255', 'unique:drivers,nik_driver'],
+            'nik_driver' => ['required', 'string', 'max:16', 'unique:drivers,nik_driver'],
             'is_active' => ['nullable', 'boolean'],
         ]);
 

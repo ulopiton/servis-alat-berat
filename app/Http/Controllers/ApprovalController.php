@@ -3,15 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Services\AuditLog;
+use App\Services\WorkOrderAttachments;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ApprovalController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, WorkOrderAttachments $attachmentService): View
     {
         abort_unless($request->user()->can('approvals.view'), 403);
 
@@ -34,7 +38,46 @@ class ApprovalController extends Controller
             ->get(['woi.wo_number', 'woi.code_item', 'woi.serial_number', 'woi.quantity', 'i.nama_item', 'i.satuan_item'])
             ->groupBy('wo_number');
 
-        return view('approvals.index', compact('workOrders', 'items'));
+        $attachments = $attachmentService->forWorkOrders($workOrders->pluck('wo_number')->all(), 'approvals.attachment');
+
+        return view('approvals.index', compact('workOrders', 'items', 'attachments'));
+    }
+
+    public function attachment(Request $request, string $workOrder, int $attachment, WorkOrderAttachments $attachments): StreamedResponse
+    {
+        abort_unless($request->user()->can('approvals.view'), 403);
+
+        return $attachments->stream($request, $workOrder, $attachment);
+    }
+
+    /**
+     * Work orders waiting for accounting approval, used by the navbar notification bell.
+     */
+    public function pendingSummary(Request $request): JsonResponse
+    {
+        abort_unless($request->user()->can('approvals.view'), 403);
+
+        $pending = fn () => DB::table('work_orders as wo')
+            ->where('wo.wo_status_approval', 'submitted')
+            ->where('wo.wo_status', 'proccessed');
+
+        $latest = $pending()
+            ->join('service_requests as sr', 'sr.request_number', '=', 'wo.request_number')
+            ->join('vehicles as v', 'v.id_vehicle', '=', 'sr.id_vehicle')
+            ->orderByDesc('wo.created_at')
+            ->limit(5)
+            ->get(['wo.wo_number', 'wo.created_at', 'v.plat_kendaraan', 'v.nomor_body'])
+            ->map(fn ($row) => [
+                'wo_number' => $row->wo_number,
+                'vehicle' => trim($row->plat_kendaraan.' '.($row->nomor_body ? '('.$row->nomor_body.')' : '')),
+                'submitted_at' => Carbon::parse($row->created_at)->diffForHumans(),
+            ]);
+
+        return response()->json([
+            'count' => $pending()->count(),
+            'items' => $latest,
+            'url' => route('approvals.index'),
+        ]);
     }
 
     public function decide(Request $request, string $workOrder): RedirectResponse

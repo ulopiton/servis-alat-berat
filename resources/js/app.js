@@ -37,6 +37,69 @@ document.addEventListener('submit', (event) => {
     }
 });
 
+// Accounting approval bell (layouts/navhead.blade.php): polls the pending approvals summary.
+document.addEventListener('DOMContentLoaded', () => {
+    const root = document.querySelector('[data-approval-notifications]');
+
+    if (!root) {
+        return;
+    }
+
+    const badge = root.querySelector('[data-notification-count]');
+    const list = root.querySelector('[data-notification-list]');
+    const empty = root.querySelector('[data-notification-empty]');
+
+    const render = ({ count, items, url }) => {
+        badge.textContent = count > 99 ? '99+' : String(count);
+        badge.classList.toggle('hidden', count === 0);
+        empty.classList.toggle('hidden', count > 0);
+        list.replaceChildren(...items.map((item) => {
+            const li = document.createElement('li');
+            const link = document.createElement('a');
+            const title = document.createElement('p');
+            const meta = document.createElement('p');
+
+            link.href = url;
+            link.className = 'block px-4 py-3 hover:bg-gray-50';
+            title.className = 'text-sm font-medium text-gray-900';
+            title.textContent = `${item.wo_number} menunggu approval`;
+            meta.className = 'text-xs text-gray-500';
+            meta.textContent = `${item.vehicle} · ${item.submitted_at}`;
+            link.append(title, meta);
+            li.append(link);
+
+            return li;
+        }));
+    };
+
+    const refresh = async () => {
+        try {
+            const response = await fetch(root.dataset.endpoint, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+            });
+
+            if (response.ok) {
+                render(await response.json());
+            }
+        } catch {
+            // Keep the last known count when the network is unavailable.
+        }
+    };
+
+    refresh();
+    setInterval(() => {
+        if (!document.hidden) {
+            refresh();
+        }
+    }, 30000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            refresh();
+        }
+    });
+});
+
 document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('click', (event) => {
         const button = event.target.closest('[data-toggle-password]');

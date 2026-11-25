@@ -77,12 +77,7 @@
             class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100">Batal</button>
         <button type="button" data-import-submit disabled
             class="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50">
-            <svg data-import-spinner class="hidden h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"
-                aria-hidden="true">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4">
-                </circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-            </svg>
+            <x-icon name="spinner" class="hidden h-4 w-4 animate-spin" data-import-spinner />
             <span data-import-submit-label>Import 0 Data</span>
         </button>
     </div>

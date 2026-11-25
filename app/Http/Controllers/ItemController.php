@@ -234,7 +234,7 @@ class ItemController extends Controller
             }
 
             $referenceQueries = [];
-            foreach (['stock_movements' => 'code_item', 'service_request_items' => 'item_code'] as $table => $column) {
+            foreach (['stock_movements' => 'code_item', 'work_order_items' => 'code_item', 'service_request_items' => 'item_code'] as $table => $column) {
                 if (Schema::hasTable($table)) {
                     $referenceQueries[] = DB::table($table)->selectRaw('1')->where($column, $item);
                 }

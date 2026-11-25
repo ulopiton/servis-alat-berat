@@ -2,15 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\WorkOrderAttachments;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Symfony\Component\Mime\MimeTypes;
 
 class ReportController extends Controller
 {
@@ -59,8 +58,8 @@ class ReportController extends Controller
             'service-requests' => [
                 'Laporan Pengajuan Servis',
                 'Pengajuan kendaraan dan status servis.',
-                'Nomor pengajuan, kendaraan, departemen, atau keluhan',
-                ['Tanggal', 'Nomor pengajuan', 'Kendaraan', 'Nomor polisi', 'Departemen', 'Keluhan', 'Status persetujuan', 'Status servis', 'Dibuat oleh'],
+                'Nomor pengajuan, kendaraan, nomor body, sopir, atau keluhan',
+                ['Tanggal', 'Nomor pengajuan', 'Kendaraan', 'Nomor polisi', 'Nomor body', 'Nama sopir', 'Keluhan', 'Status persetujuan', 'Status servis', 'Dibuat oleh'],
                 $this->serviceRequestQuery($filters)
                     ->orderByDesc('sr.created_at')
                     ->orderByDesc('sr.request_number')
@@ -72,7 +71,8 @@ class ReportController extends Controller
                         'Nomor pengajuan' => $row->request_number,
                         'Kendaraan' => $row->merek_kendaraan,
                         'Nomor polisi' => $row->plat_kendaraan,
-                        'Departemen' => $row->department ?: '—',
+                        'Nomor body' => $row->nomor_body ?: '—',
+                        'Nama sopir' => $row->driver_name ?: '—',
                         'Keluhan' => $row->complaint ?: '—',
                         'Status persetujuan' => $this->requestStatus($row->servis_request_status),
                         'Status servis' => $this->serviceStatus($row->servis_status),
@@ -344,29 +344,9 @@ class ReportController extends Controller
                         ->implode(', ') ?: '—',
                 ])->all();
 
-            $attachments = DB::table('attachments')->where('wo_number', $record)
-                ->whereNotNull('file_path')->orderBy('id')->get(['id', 'file_path'])
-                ->map(function ($attachment) use ($record): array {
-                    $filename = basename($attachment->file_path);
-                    $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-                    $isImage = in_array($extension, ['jpg', 'jpeg', 'png'], true);
-
-                    return [
-                        'id' => $attachment->id,
-                        'name' => $filename,
-                        'is_image' => $isImage,
-                        'exists' => Storage::disk(config('filesystems.default'))->exists($attachment->file_path),
-                        'url' => route('reports.work-order-attachment', [
-                            'workOrder' => $record,
-                            'attachment' => $attachment->id,
-                        ]),
-                        'download_url' => route('reports.work-order-attachment', [
-                            'workOrder' => $record,
-                            'attachment' => $attachment->id,
-                            'download' => 1,
-                        ]),
-                    ];
-                })->all();
+            $attachments = app(WorkOrderAttachments::class)
+                ->forWorkOrders([$record], 'reports.work-order-attachment')
+                ->get($record, collect())->all();
 
             $sections = [
                 'Suku cadang' => $items,
@@ -379,47 +359,11 @@ class ReportController extends Controller
         return view('reports.detail', compact('report', 'title', 'details', 'sections'));
     }
 
-    public function workOrderAttachment(Request $request, string $workOrder, int $attachment)
+    public function workOrderAttachment(Request $request, string $workOrder, int $attachment, WorkOrderAttachments $attachments): StreamedResponse
     {
         abort_unless($request->user()->can('reports.view'), 403);
 
-        $record = DB::table('attachments')
-            ->where('id', $attachment)
-            ->where('wo_number', $workOrder)
-            ->first(['file_path']);
-        abort_if($record === null || ! $record->file_path, 404);
-
-        $disk = Storage::disk(config('filesystems.default'));
-        abort_unless($disk->exists($record->file_path), 404);
-
-        $filename = basename($record->file_path);
-        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-        $mimeType = MimeTypes::getDefault()->getMimeTypes($extension)[0] ?? 'application/octet-stream';
-        if ($request->boolean('download')) {
-            return response()->streamDownload(function () use ($disk, $record): void {
-                $stream = $disk->readStream($record->file_path);
-                abort_if($stream === false, 404);
-                fpassthru($stream);
-                if (is_resource($stream)) {
-                    fclose($stream);
-                }
-            }, $filename, ['Content-Type' => $mimeType]);
-        }
-
-        abort_unless(str_starts_with($mimeType, 'image/'), 404);
-
-        return response()->stream(function () use ($disk, $record): void {
-            $stream = $disk->readStream($record->file_path);
-            abort_if($stream === false, 404);
-            fpassthru($stream);
-            if (is_resource($stream)) {
-                fclose($stream);
-            }
-        }, 200, [
-            'Content-Type' => $mimeType,
-            'Content-Disposition' => 'inline; filename="'.$filename.'"',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return $attachments->stream($request, $workOrder, $attachment);
     }
 
     private function validatedFilters(Request $request): array
@@ -542,7 +486,8 @@ class ReportController extends Controller
                     $query->where('sr.request_number', 'like', $search)
                         ->orWhere('vehicle.plat_kendaraan', 'like', $search)
                         ->orWhere('vehicle.merek_kendaraan', 'like', $search)
-                        ->orWhere('sr.department', 'like', $search)
+                        ->orWhere('vehicle.nomor_body', 'like', $search)
+                        ->orWhere('sr.driver_name', 'like', $search)
                         ->orWhere('sr.complaint', 'like', $search)
                         ->orWhere('creator.username', 'like', $search);
                 });
@@ -550,11 +495,12 @@ class ReportController extends Controller
             ->select(
                 'sr.request_number',
                 'sr.created_at',
-                'sr.department',
+                'sr.driver_name',
                 'sr.complaint',
                 'sr.servis_request_status',
                 'sr.servis_status',
                 'vehicle.plat_kendaraan',
+                'vehicle.nomor_body',
                 'vehicle.merek_kendaraan',
                 'creator.username as creator_name',
             );
@@ -615,13 +561,14 @@ class ReportController extends Controller
 
             return [
                 'Laporan Pengajuan Servis',
-                ['Tanggal', 'Nomor pengajuan', 'Kendaraan', 'Nomor polisi', 'Departemen', 'Keluhan', 'Status persetujuan', 'Status servis', 'Dibuat oleh'],
+                ['Tanggal', 'Nomor pengajuan', 'Kendaraan', 'Nomor polisi', 'Nomor body', 'Nama sopir', 'Keluhan', 'Status persetujuan', 'Status servis', 'Dibuat oleh'],
                 $records->map(fn ($row): array => [
                     $this->formatDate($row->created_at),
                     $row->request_number,
                     $row->merek_kendaraan,
                     $row->plat_kendaraan,
-                    $row->department,
+                    $row->nomor_body,
+                    $row->driver_name,
                     $row->complaint,
                     $this->requestStatus($row->servis_request_status),
                     $this->serviceStatus($row->servis_status),

@@ -51,6 +51,36 @@
                             @endif
                         </div>
 
+                        <div class="border-t border-gray-100 py-4">
+                            <h3 class="text-sm font-semibold text-gray-900">Lampiran</h3>
+                            @php($workOrderAttachments = $attachments->get($workOrder->wo_number, collect()))
+                            @if ($workOrderAttachments->isEmpty())
+                                <p class="mt-2 text-sm text-gray-500">Tidak ada lampiran.</p>
+                            @else
+                                <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                    @foreach ($workOrderAttachments as $attachment)
+                                        <figure class="overflow-hidden rounded-lg border border-gray-200 bg-white">
+                                            @if (! $attachment['exists'])
+                                                <div class="flex h-40 items-center justify-center bg-red-50 px-3 text-center text-xs text-red-700">File tidak ditemukan di penyimpanan.</div>
+                                            @elseif ($attachment['is_image'])
+                                                <a href="{{ $attachment['url'] }}" target="_blank" rel="noopener" class="block bg-gray-50">
+                                                    <img src="{{ $attachment['url'] }}" alt="Lampiran {{ $attachment['name'] }}" loading="lazy" class="h-40 w-full object-contain">
+                                                </a>
+                                            @else
+                                                <div class="flex h-40 items-center justify-center bg-gray-50 px-3 text-center text-xs text-gray-500">Pratinjau tidak tersedia untuk format ini.</div>
+                                            @endif
+                                            <figcaption class="flex items-center justify-between gap-2 p-2 text-xs">
+                                                <span class="truncate text-gray-700" title="{{ $attachment['name'] }}">{{ $attachment['name'] }}</span>
+                                                @if ($attachment['exists'])
+                                                    <a href="{{ $attachment['download_url'] }}" class="shrink-0 font-medium text-teal-700 hover:underline">Unduh</a>
+                                                @endif
+                                            </figcaption>
+                                        </figure>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
+
                         <form method="POST" action="{{ route('approvals.decide', $workOrder->wo_number) }}" class="border-t border-gray-100 pt-4">
                             @csrf
                             <label for="reason-{{ $workOrder->wo_number }}" class="mb-2 block text-sm font-medium text-gray-900">Alasan penolakan <span class="font-normal text-gray-500">(wajib jika menolak)</span></label>

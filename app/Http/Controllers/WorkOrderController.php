@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\AuditLog;
 use App\Services\CompleteWorkOrderService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -165,7 +166,7 @@ class WorkOrderController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.code_item' => ['required', 'string', Rule::exists('items', 'code_item')->where('is_active', true)],
             'items.*.serial_number' => ['nullable', 'string', Rule::exists('item_units', 'serial_number')],
-            'items.*.quantity' => ['required', 'integer', 'min:1'],
+            'items.*.quantity' => ['required', 'integer', 'min:1', 'max:2147483647'],
             'attachments' => ['nullable', 'array', 'max:10'],
             'attachments.*' => ['file', 'max:10240', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx'],
         ]);
@@ -232,14 +233,18 @@ class WorkOrderController extends Controller
                     ];
                 }
 
-                DB::table('work_orders')->insert([
-                    'wo_number' => $workOrderNumber,
-                    'request_number' => $validated['request_number'],
-                    'wo_status_approval' => 'submitted',
-                    'wo_status' => 'proccessed',
-                    'created_at' => $date,
-                    'updated_at' => now(),
-                ]);
+                try {
+                    DB::table('work_orders')->insert([
+                        'wo_number' => $workOrderNumber,
+                        'request_number' => $validated['request_number'],
+                        'wo_status_approval' => 'submitted',
+                        'wo_status' => 'proccessed',
+                        'created_at' => $date,
+                        'updated_at' => now(),
+                    ]);
+                } catch (UniqueConstraintViolationException) {
+                    $this->fail('request_number', 'Pengajuan servis ini masih memiliki work order yang aktif.');
+                }
 
                 DB::table('work_order_items')->insert($workOrderItems);
                 if ($serials !== []) {
@@ -305,7 +310,7 @@ class WorkOrderController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.code_item' => ['required', 'string', Rule::exists('items', 'code_item')->where('is_active', true)],
             'items.*.serial_number' => ['nullable', 'string', Rule::exists('item_units', 'serial_number')],
-            'items.*.quantity' => ['required', 'integer', 'min:1'],
+            'items.*.quantity' => ['required', 'integer', 'min:1', 'max:2147483647'],
             'attachments' => ['nullable', 'array', 'max:10'],
             'attachments.*' => ['file', 'max:10240', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx'],
         ]);

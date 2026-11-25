@@ -302,15 +302,21 @@
                 <div class="mt-5">
                     <label for="work-order-attachments"
                         class="mb-2 block text-sm font-medium text-gray-900">Lampiran</label>
-                    <label for="work-order-attachments"
-                        class="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 p-5 text-center hover:bg-gray-100 focus-within:ring-2 focus-within:ring-teal-500">
-                        <input id="work-order-attachments" name="attachments[]" type="file" multiple
-                            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" class="sr-only">
-                        <span class="text-sm font-medium text-gray-700">Klik untuk memilih file atau seret ke sini</span>
-                        <span class="mt-1 text-xs text-gray-500">PDF, gambar, Word, atau Excel · Maksimal 10 file, 10 MB per
-                            file</span>
-                    </label>
-                    <ul data-attachment-list class="mt-2 space-y-1 text-sm text-gray-700"></ul>
+                    <div data-attachment-dropzone
+                        class="rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 p-4 transition-colors hover:bg-gray-100">
+                        <div data-attachment-prompt tabindex="0" role="button"
+                            aria-label="Pilih atau seret file lampiran"
+                            class="flex cursor-pointer flex-col items-center justify-center rounded-md p-2 text-center focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <span class="text-sm font-medium text-gray-700"
+                                data-attachment-prompt-title>Klik untuk memilih file atau seret ke sini</span>
+                            <span class="mt-1 text-xs text-gray-500">PDF, gambar, Word, atau Excel · Maksimal 10 file, 10 MB per
+                                file</span>
+                        </div>
+                        <ul data-attachment-list class="mt-3 hidden grid-cols-2 gap-3 sm:grid-cols-3"></ul>
+                    </div>
+                    <input id="work-order-attachments" name="attachments[]" type="file" multiple
+                        accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" class="sr-only" tabindex="-1">
+                    <p data-attachment-error class="mt-2 hidden text-sm text-red-600" role="alert"></p>
                 </div>
             </div>
 
@@ -343,19 +349,148 @@
             const requestSelect = document.getElementById('work-order-request');
             const attachmentInput = document.getElementById('work-order-attachments');
             const attachmentList = document.querySelector('[data-attachment-list]');
+            const attachmentDropzone = document.querySelector('[data-attachment-dropzone]');
+            const attachmentPrompt = attachmentDropzone.querySelector('[data-attachment-prompt]');
+            const attachmentPromptTitle = attachmentDropzone.querySelector('[data-attachment-prompt-title]');
+            const attachmentError = document.querySelector('[data-attachment-error]');
+            const allowedAttachmentExtensions = ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx', 'xls', 'xlsx'];
+            const imageExtensions = ['jpg', 'jpeg', 'png'];
+            const maxAttachments = 10;
+            const maxAttachmentBytes = 10 * 1024 * 1024;
+            let previewUrls = [];
+
+            const extensionOf = (file) => file.name.split('.').pop().toLowerCase();
+            const formatSize = (file) => file.size >= 1048576
+                ? `${(file.size / 1048576).toFixed(1)} MB`
+                : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+            const setAttachmentFiles = (files) => {
+                const transfer = new DataTransfer();
+                files.forEach((file) => transfer.items.add(file));
+                attachmentInput.files = transfer.files;
+            };
+            const showAttachmentError = (messages) => {
+                attachmentError.textContent = messages.join(' ');
+                attachmentError.classList.toggle('hidden', messages.length === 0);
+            };
+
             const renderAttachments = () => {
+                previewUrls.forEach((url) => URL.revokeObjectURL(url));
+                previewUrls = [];
                 attachmentList.replaceChildren();
-                Array.from(attachmentInput.files).forEach((file) => {
-                    const size = file.size >= 1048576
-                        ? `${(file.size / 1048576).toFixed(1)} MB`
-                        : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+                const hasFiles = attachmentInput.files.length > 0;
+                attachmentList.classList.toggle('hidden', !hasFiles);
+                attachmentList.classList.toggle('grid', hasFiles);
+                attachmentPromptTitle.textContent = hasFiles
+                    ? 'Klik atau seret untuk menambah file'
+                    : 'Klik untuk memilih file atau seret ke sini';
+                Array.from(attachmentInput.files).forEach((file, index) => {
                     const item = document.createElement('li');
-                    item.textContent = `${file.name} (${size})`;
+                    item.className = 'relative overflow-hidden rounded-lg border border-gray-200 bg-white';
+
+                    const preview = document.createElement('div');
+                    preview.className = 'flex h-24 items-center justify-center bg-gray-50';
+                    if (imageExtensions.includes(extensionOf(file))) {
+                        const url = URL.createObjectURL(file);
+                        previewUrls.push(url);
+                        const image = document.createElement('img');
+                        image.src = url;
+                        image.alt = `Pratinjau ${file.name}`;
+                        image.className = 'h-full w-full object-cover';
+                        preview.append(image);
+                    } else {
+                        preview.textContent = extensionOf(file).toUpperCase();
+                        preview.classList.add('text-sm', 'font-semibold', 'text-gray-500');
+                    }
+
+                    const caption = document.createElement('p');
+                    caption.className = 'truncate px-2 py-1.5 text-xs text-gray-700';
+                    caption.title = file.name;
+                    caption.textContent = `${file.name} (${formatSize(file)})`;
+
+                    const remove = document.createElement('button');
+                    remove.type = 'button';
+                    remove.dataset.removeAttachment = String(index);
+                    remove.setAttribute('aria-label', `Hapus ${file.name}`);
+                    remove.className = 'absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-sm font-bold text-red-600 shadow hover:bg-red-50';
+                    remove.textContent = '×';
+
+                    item.append(preview, caption, remove);
                     attachmentList.append(item);
                 });
             };
-            attachmentInput.addEventListener('change', renderAttachments);
-            form.addEventListener('reset', () => setTimeout(renderAttachments));
+
+            const addAttachments = (incoming) => {
+                const errors = [];
+                const accepted = [...attachmentInput.files];
+                incoming.forEach((file) => {
+                    if (!allowedAttachmentExtensions.includes(extensionOf(file))) {
+                        errors.push(`${file.name}: format tidak didukung.`);
+                    } else if (file.size > maxAttachmentBytes) {
+                        errors.push(`${file.name}: ukuran melebihi 10 MB.`);
+                    } else if (accepted.length >= maxAttachments) {
+                        errors.push(`Maksimal ${maxAttachments} file.`);
+                    } else if (!accepted.some((existing) => existing.name === file.name && existing.size === file.size && existing.lastModified === file.lastModified)) {
+                        accepted.push(file);
+                    }
+                });
+                setAttachmentFiles(accepted);
+                showAttachmentError([...new Set(errors)]);
+                renderAttachments();
+            };
+
+            // The native picker replaces the selection, so merge it with what is already staged.
+            let stagedBeforePicker = [];
+            const openAttachmentPicker = () => {
+                stagedBeforePicker = [...attachmentInput.files];
+                attachmentInput.click();
+            };
+            // Only the prompt opens the picker; clicks on thumbnails or their remove buttons must not.
+            attachmentDropzone.addEventListener('click', (event) => {
+                if (!event.target.closest('[data-attachment-list]')) {
+                    openAttachmentPicker();
+                }
+            });
+            attachmentPrompt.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    openAttachmentPicker();
+                }
+            });
+            attachmentInput.addEventListener('change', () => {
+                const picked = [...attachmentInput.files];
+                setAttachmentFiles(stagedBeforePicker);
+                addAttachments(picked);
+                stagedBeforePicker = [];
+            });
+            ['dragenter', 'dragover'].forEach((name) => attachmentDropzone.addEventListener(name, (event) => {
+                event.preventDefault();
+                attachmentDropzone.classList.add('border-teal-600', 'bg-teal-50');
+            }));
+            ['dragleave', 'drop'].forEach((name) => attachmentDropzone.addEventListener(name, (event) => {
+                event.preventDefault();
+                attachmentDropzone.classList.remove('border-teal-600', 'bg-teal-50');
+            }));
+            attachmentDropzone.addEventListener('drop', (event) => addAttachments([...(event.dataTransfer?.files ?? [])]));
+            attachmentList.addEventListener('click', (event) => {
+                const button = event.target.closest('[data-remove-attachment]');
+                if (!button) return;
+                setAttachmentFiles([...attachmentInput.files].filter((_, index) => index !== Number(button.dataset.removeAttachment)));
+                showAttachmentError([]);
+                renderAttachments();
+            });
+            // Dropping a file outside the zone must not make the browser navigate away from the form.
+            ['dragover', 'drop'].forEach((name) => window.addEventListener(name, (event) => {
+                if (event.dataTransfer?.types?.includes('Files')) event.preventDefault();
+            }));
+            form.addEventListener('reset', () => setTimeout(() => {
+                showAttachmentError([]);
+                renderAttachments();
+            }));
+            modal.addEventListener('close', () => {
+                setAttachmentFiles([]);
+                showAttachmentError([]);
+                renderAttachments();
+            });
             const createFields = document.querySelector('[data-create-fields]');
             const editFields = document.querySelector('[data-edit-fields]');
             const statusSelect = document.getElementById('work-order-status');
