@@ -1,5 +1,47 @@
 @import "app.css";
 
+.btn-success {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem; /* gap-1 */
+
+    border-radius: 0.25rem; /* rounded-sm */
+    border: 1px solid #0d9488; /* border-teal-600 */
+
+    background-color: #0d9488; /* bg-teal-600 */
+    padding: 0.25rem 0.5rem; /* py-1 px-2 */
+
+    font-weight: 500; /* font-medium */
+    color: #ffffff; /* text-white */
+
+    transition: background-color 150ms ease-in-out;
+}
+
+.btn-success:hover {
+    background-color: #0f766e; /*hover:bg-teal-700*/
+}
+
+.btn-edit {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem; /* gap-1 */
+
+    border: 1px solid #fb8c00; /* border-teal-600 */
+    border-radius: 0.25rem; /* rounded-sm */
+
+    background-color: #fb8c00; /* bg-teal-600 */
+    padding: 0.25rem 0.5rem; /* py-1 px-2 */
+
+    font-weight: 500; /* font-medium */
+    color: #ffffff; /* text-white */
+
+    transition: background-color 150ms ease-in-out;
+}
+
+.btn-edit:hover {
+    background-color: #f57c00; /* hover:bg-teal-700 */
+}
+
 .btn-hapus {
     display: inline-flex;
     align-items: center;
@@ -19,25 +61,4 @@
 
 .btn-hapus:hover {
     background-color: #991b1b; /* hover:bg-red-800 */
-}
-
-.btn-edit {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem; /* gap-1 */
-
-    border: 1px solid #FB8C00; /* border-teal-600 */
-    border-radius: 0.25rem; /* rounded-sm */
-
-    background-color: #FB8C00; /* bg-teal-600 */
-    padding: 0.25rem 0.5rem; /* py-1 px-2 */
-
-    font-weight: 500; /* font-medium */
-    color: #ffffff; /* text-white */
-
-    transition: background-color 150ms ease-in-out;
-}
-
-.btn-edit:hover {
-    background-color: #F57C00   ; /* hover:bg-teal-700 */
 }

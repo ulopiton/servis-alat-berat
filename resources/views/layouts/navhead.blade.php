@@ -84,7 +84,7 @@
                 <x-icon name="menu" class="w-5 h-5" />
             </button>
             <a href="{{ route('home') }}" class="text-sm font-medium text-gray-500 hover:text-teal-700">
-                Workshop
+                Alat Berat
             </a>
             @if ($breadcrumbs !== [])
                 <nav aria-label="Breadcrumb" class="hidden min-w-0 items-center gap-2 text-sm sm:flex">

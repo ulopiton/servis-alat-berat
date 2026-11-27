@@ -4,12 +4,8 @@
 
 @section('content')
     <section class="flex-1 bg-gray-100 p-4 sm:p-5">
-        <div class="mx-auto max-w-4xl px-4 lg:px-12">
-            <a href="{{ route('pengajuan') }}" class="inline-flex items-center gap-2 rounded-lg bg-gray-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800">
-                <x-icon name="arrow-left" class="w-4 h-4" />
-                <span>Kembali</span>
-            </a>
-            <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="mx-auto max-w-4xl px-4 base:px-12">
+            <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 class="text-2xl font-semibold text-gray-900">{{ $serviceRequest->request_number }}</h1>
                     <p class="mt-1 text-sm text-gray-500">Dicatat oleh {{ $serviceRequest->creator_name ?? 'Pengguna' }} ·
@@ -19,14 +15,14 @@
                     class="rounded-md px-2.5 py-1 text-xs font-medium {{ ['selesai' => 'bg-teal-50 text-teal-700', 'dibatalkan' => 'bg-red-50 text-red-700'][$serviceRequest->servis_status] ?? 'bg-amber-50 text-amber-700' }}">{{ ucfirst($serviceRequest->servis_status) }}</span>
             </div>
             @if (session('success'))
-                <div role="status" class="mt-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}
+                <div role="status" class="mt-4 rounded-base bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}
                 </div>
             @endif
             @if ($errors->any())
-                <div role="alert" class="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->first() }}</div>
+                <div role="alert" class="mt-4 rounded-base bg-red-50 p-4 text-sm text-red-800">{{ $errors->first() }}</div>
             @endif
             @if ($errors->cancel->any())
-                <div role="alert" class="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->cancel->first() }}</div>
+                <div role="alert" class="mt-4 rounded-base bg-red-50 p-4 text-sm text-red-800">{{ $errors->cancel->first() }}</div>
             @endif
             <section class="mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
                 <h2 class="text-base font-semibold text-gray-900">Data dari kertas mekanik</h2>
@@ -67,31 +63,37 @@
                         <dd class="mt-1 whitespace-pre-line text-gray-900">{{ $serviceRequest->complaint }}</dd>
                     </div>
                 </dl>
-                <div class="mt-6 flex justify-end gap-3">
-                    @if ($canEdit)
-                        <a href="{{ route('pengajuan.edit', $serviceRequest->request_number) }}"
-                            class="btn-edit px-4! py-2.5! text-sm"><x-icon name="edit" class="h-4 w-4" /> Edit</a>
-                    @endif
-                    @if ($serviceRequest->servis_status === 'selesai' && auth()->user()->can('service-requests.create'))
-                        <a href="{{ route('pengajuan.create', ['parent_request_number' => $serviceRequest->request_number]) }}"
-                            class="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800">Buat
-                            pengajuan lanjutan</a>
-                    @endif
-                    @if ($canCancel)
-                        <button type="button" data-cancel-open="service-request-cancel-modal"
-                            data-cancel-action="{{ route('pengajuan.cancel', $serviceRequest->request_number) }}"
-                            data-cancel-label="{{ $serviceRequest->request_number }}"
-                            class="btn-hapus px-4! py-2.5! text-sm">Batalkan</button>
-                    @endif
+                <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+                    <a href="{{ route('pengajuan') }}" class="inline-flex items-center gap-2 rounded-base bg-gray-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800">
+                        <x-icon name="arrow-left" class="w-4 h-4" />
+                        <span>Kembali</span>
+                    </a>
+                    <div class="flex flex-wrap justify-end gap-3">
+                        @if ($canEdit)
+                            <a href="{{ route('pengajuan.edit', $serviceRequest->request_number) }}"
+                                class="btn-edit px-4! py-2.5! text-sm"><x-icon name="edit" class="h-4 w-4" /> Edit</a>
+                        @endif
+                        @if ($serviceRequest->servis_status === 'selesai' && auth()->user()->can('service-requests.create'))
+                            <a href="{{ route('pengajuan.create', ['parent_request_number' => $serviceRequest->request_number]) }}"
+                                class="rounded-base bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800">Buat
+                                pengajuan lanjutan</a>
+                        @endif
+                        @if ($canCancel)
+                            <button type="button" data-cancel-open="service-request-cancel-modal"
+                                data-cancel-action="{{ route('pengajuan.cancel', $serviceRequest->request_number) }}"
+                                data-cancel-label="{{ $serviceRequest->request_number }}"
+                                class="btn-hapus px-4! py-2.5! text-sm">Batalkan</button>
+                        @endif
+                    </div>
                 </div>
             </section>
             @if ($serviceRequest->servis_status === 'dibatalkan')
-                <div role="status" class="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">
+                <div role="status" class="mt-4 rounded-base bg-red-50 p-4 text-sm text-red-800">
                     <p class="font-medium">Pengajuan ini dibatalkan.</p>
                     <p class="mt-1 whitespace-pre-line">Alasan: {{ $serviceRequest->cancel_reason }}</p>
                 </div>
             @elseif ($serviceRequest->servis_status === 'selesai')
-                <p class="mt-4 rounded-lg bg-gray-100 p-3 text-sm text-gray-600">Pengajuan selesai dikunci sebagai histori.
+                <p class="mt-4 rounded-base bg-gray-100 p-3 text-sm text-gray-600">Pengajuan selesai dikunci sebagai histori.
                     Untuk pekerjaan lanjutan, buat pengajuan baru dari tombol di atas. Work order dari pengajuan baru akan
                     mengikuti alur approval yang berlaku.</p>
             @else

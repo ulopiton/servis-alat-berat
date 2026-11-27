@@ -14,7 +14,6 @@
                     <div class="flex flex-wrap gap-2">
                         <button type="button" data-modal-open="create-vehicle-modal"
                             class="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700 gap-2">
-                            <x-icon name="plus" class="w-4 h-4" />
                             Tambah kendaraan
                         </button>
                         <x-masterdata-import-modal entity="vehicles" title="Kendaraan"

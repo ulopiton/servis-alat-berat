@@ -18,6 +18,9 @@
             <a href="{{ route('reports.export', array_merge(['report' => $reportType, 'format' => 'csv'], $queryFilters)) }}"
                 class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Ekspor
                 CSV</a>
+            <a href="{{ route('reports.export', array_merge(['report' => $reportType, 'format' => 'xlsx'], $queryFilters)) }}"
+                class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Ekspor
+                Excel</a>
             <a href="{{ route('reports.export', array_merge(['report' => $reportType, 'format' => 'pdf'], $queryFilters)) }}"
                 class="rounded-lg bg-teal-700 px-3 py-2 text-sm font-medium text-white hover:bg-teal-800">Ekspor PDF</a>
         </div>

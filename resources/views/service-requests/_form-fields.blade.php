@@ -35,7 +35,7 @@
                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                 @enderror
                 @if ($vehicles->isEmpty())
-                    <p class="mt-1 text-xs text-amber-700">Belum ada data kendaraan.</p>
+                    <p class="mt-1 text-xs text-amber-700">Tidak ada kendaraan aktif yang tersedia (kendaraan dengan pengajuan servis berstatus proses tidak ditampilkan).</p>
                 @endif
             </div>
             <div>

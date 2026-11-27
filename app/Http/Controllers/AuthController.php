@@ -25,7 +25,7 @@ class AuthController extends Controller
         }
 
         return view('auth.login', [
-            'setupAvailable' => ! $this->superAdminExists(),
+            'setupAvailable' => ! $this->adminExists(),
         ]);
     }
 
@@ -86,7 +86,7 @@ class AuthController extends Controller
 
     public function showSetup(): View|RedirectResponse
     {
-        if ($this->superAdminExists()) {
+        if ($this->adminExists()) {
             return redirect()->route('login');
         }
 
@@ -95,9 +95,9 @@ class AuthController extends Controller
 
     public function setup(Request $request): RedirectResponse
     {
-        if ($this->superAdminExists()) {
+        if ($this->adminExists()) {
             return redirect()->route('login')
-                ->with('status', 'Akun superadmin sudah dibuat. Silakan login.');
+                ->with('status', 'Akun sudah dibuat. Silakan login.');
         }
 
         $validated = $request->validate([
@@ -105,7 +105,7 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed'],
         ]);
 
-        $lock = Cache::lock('setup:super-admin', 30);
+        $lock = Cache::lock('setup:admin', 30);
 
         try {
             $lock->block(10);
@@ -118,7 +118,7 @@ class AuthController extends Controller
         try {
             $userId = DB::transaction(function () use ($validated): ?int {
                 $existingUser = DB::table('users')
-                    ->where('role', 'super_admin')
+                    ->where('role', 'admin')
                     ->orderBy('id_user')
                     ->lockForUpdate()
                     ->first(['id_user']);
@@ -131,7 +131,7 @@ class AuthController extends Controller
                 $userId = DB::table('users')->insertGetId([
                     'username' => $validated['username'],
                     'password' => Hash::make($validated['password']),
-                    'role' => 'super_admin',
+                    'role' => 'admin',
                     'created_by' => null,
                     'updated_by' => null,
                     'posted_by' => null,
@@ -139,7 +139,7 @@ class AuthController extends Controller
                     'updated_at' => $now,
                 ], 'id_user');
 
-                $this->provisionSuperAdminAccess(User::query()->findOrFail($userId));
+                $this->provisionAdminAccess(User::query()->findOrFail($userId));
 
                 return $userId;
             }, 3);
@@ -168,9 +168,22 @@ class AuthController extends Controller
         return redirect()->route('login');
     }
 
-    private function superAdminExists(): bool
+    private function adminExists(): bool
     {
-        return DB::table('users')->where('role', 'super_admin')->exists();
+        return DB::table('users')->where('role', 'admin')->exists();
+    }
+
+    /**
+     * Seeds all roles and permissions so a Super Admin can later add admin and accounting users,
+     * then makes the new account an admin.
+     */
+    private function provisionAdminAccess(User $user): void
+    {
+        app(RolePermissionSeeder::class)->run();
+
+        $user->syncRoles(['admin']);
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
     private function provisionSuperAdminAccess(User $user): void

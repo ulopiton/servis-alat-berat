@@ -7,14 +7,14 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <title>Buat Super Admin Pertama | Alat Berat</title>
+    <title>Daftar Akun Admin | Alat Berat</title>
 </head>
 
 <body class="min-h-screen bg-gray-100">
     <main class="flex min-h-screen items-center justify-center px-4 py-10">
         <div class="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
             <div class="mb-8 text-center">
-                <h1 class="text-2xl font-semibold text-gray-900">Buat Super Admin Pertama</h1>
+                <h1 class="text-2xl font-semibold text-gray-900">Daftar Akun Admin</h1>
                 <p class="mt-2 text-sm text-gray-500">Form ini hanya tersedia selama belum ada akun.</p>
             </div>
 
@@ -27,7 +27,7 @@
             <form method="POST" action="{{ route('setup.store') }}" class="space-y-5">
                 @csrf
                 <div>
-                    <label for="username" class="mb-2 block text-sm font-medium text-gray-900">Username super admin</label>
+                    <label for="username" class="mb-2 block text-sm font-medium text-gray-900">Username admin</label>
                     <input id="username" name="username" type="text" value="{{ old('username') }}" maxlength="20"
                         required autofocus autocomplete="username"
                         class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
@@ -46,7 +46,7 @@
                 </div>
                 <button type="submit"
                     class="w-full rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700 focus:outline-none focus:ring-4 focus:ring-teal-200">
-                    Buat akun super admin
+                    Buat akun admin
                 </button>
             </form>
         </div>

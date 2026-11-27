@@ -614,13 +614,7 @@ document.addEventListener('DOMContentLoaded', () => {
         modal.addEventListener('close', resetModal);
         document.querySelectorAll(`[data-import-open="${modal.id}"]`).forEach((button) => button.addEventListener('click', () => modal.showModal()));
         modal.querySelector('[data-import-template]').addEventListener('click', () => {
-            const headers = columns.map((column) => column.label || column.key);
-            const examples = columns.map((column) => column.example ?? '');
-            const sheet = XLSX.utils.aoa_to_sheet([headers, examples]);
-            sheet['!cols'] = columns.map((column, index) => ({ wch: Math.min(40, Math.max(14, headers[index].length + 2, String(examples[index]).length + 2)) }));
-            const workbook = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(workbook, sheet, 'Template');
-            XLSX.writeFile(workbook, `template-${modal.dataset.entity}.xlsx`);
+            window.location.assign(modal.dataset.endpoint.replace(/\/import$/, '/template'));
         });
         dropzone.addEventListener('click', () => fileInput.click());
         dropzone.addEventListener('keydown', (event) => {

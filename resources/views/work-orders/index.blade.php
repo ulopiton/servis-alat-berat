@@ -24,6 +24,7 @@
                     'code' => $item->code_item,
                     'name' => $item->nama_item,
                     'serialized' => (bool) $item->is_serialized,
+                    'unit' => $item->satuan_item,
                 ],
             )
             ->values();
@@ -134,7 +135,7 @@
                                                         data-wo-number="{{ $workOrder->wo_number }}"
                                                         data-request-label="{{ $workOrder->request_number }} · {{ $workOrder->plat_kendaraan }}"
                                                         data-status="{{ $workOrder->status }}"
-                                                        class="font-medium text-teal-700 hover:underline">Selesaikan</button>
+                                                        class="btn-success">Selesaikan</button>
                                                 @endcan
                                             @endif
                                             @if (! in_array($workOrder->status, ['completed', 'cancelled'], true))
@@ -142,7 +143,7 @@
                                                     <button type="button" data-cancel-open="work-order-cancel-modal"
                                                         data-cancel-action="{{ route('work_orders.cancel', $workOrder->wo_number) }}"
                                                         data-cancel-label="{{ $workOrder->wo_number }}"
-                                                        class="font-medium text-red-700 hover:underline">Batalkan</button>
+                                                        class="btn-hapus">Batalkan</button>
                                                 @endcan
                                             @endif
                                         </div>
@@ -266,13 +267,14 @@
                         @foreach ($oldItems as $rowIndex => $oldItem)
                             @php($selectedCatalogItem = $itemCatalog->firstWhere('code_item', $oldItem['code_item'] ?? ''))
                             <div data-item-row
-                                class="grid gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_120px_auto]">
+                                class="grid gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_170px_auto]">
                                 <select name="items[{{ $rowIndex }}][code_item]" data-item-code required
                                     class="w-full min-w-0 truncate rounded-lg border border-gray-300 px-3 py-2 text-sm">
                                     <option value="">Pilih suku cadang</option>
                                     @foreach ($itemCatalog as $item)
                                         <option value="{{ $item->code_item }}"
                                             data-serialized="{{ (int) $item->is_serialized }}"
+                                            data-unit="{{ $item->satuan_item }}"
                                             @selected(($oldItem['code_item'] ?? '') === $item->code_item)>{{ $item->code_item }} — {{ $item->nama_item }}
                                         </option>
                                     @endforeach
@@ -286,9 +288,12 @@
                                         <option value="{{ $oldItem['serial_number'] }}" selected>{{ $oldItem['serial_number'] }}</option>
                                     @endif
                                 </select>
-                                <input name="items[{{ $rowIndex }}][quantity]" data-item-quantity type="number"
-                                    min="1" value="{{ $oldItem['quantity'] ?? 1 }}" required
-                                    class="rounded-lg border border-gray-300 px-3 py-2 text-sm" aria-label="Jumlah">
+                                <div class="flex items-center gap-2" data-quantity-wrap>
+                                    <input name="items[{{ $rowIndex }}][quantity]" data-item-quantity type="number"
+                                        min="1" value="{{ $oldItem['quantity'] ?? 1 }}" required
+                                        class="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm" aria-label="Jumlah">
+                                    <span data-item-unit class="whitespace-nowrap text-sm text-gray-500"></span>
+                                </div>
                                 <button type="button" data-remove-item
                                     class="rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 sm:col-start-4">Hapus</button>
                             </div>
@@ -546,9 +551,11 @@
                 const code = row.querySelector('[data-item-code]');
                 const serial = row.querySelector('[data-item-serial]');
                 const quantity = row.querySelector('[data-item-quantity]');
+                const unit = row.querySelector('[data-item-unit]');
                 const previousSerial = serial.value;
                 const selected = code.selectedOptions[0];
                 const serialized = selected?.dataset.serialized === '1';
+                unit.textContent = serialized ? '' : (selected?.dataset.unit || '');
                 serial.replaceChildren(new Option('Pilih nomor seri', ''));
                 serial.hidden = !serialized;
                 serial.required = serialized;
@@ -615,7 +622,7 @@
             document.querySelector('[data-add-item]')?.addEventListener('click', () => {
                 const row = document.createElement('div');
                 row.className =
-                    'grid gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_120px_auto]';
+                    'grid gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_170px_auto]';
                 row.dataset.itemRow = '';
                 const code = document.createElement('select');
                 code.dataset.itemCode = '';
@@ -625,6 +632,7 @@
                 itemCatalog.forEach((item) => {
                     const option = new Option(`${item.code} — ${item.name}`, item.code);
                     option.dataset.serialized = item.serialized ? '1' : '0';
+                    option.dataset.unit = item.unit || '';
                     code.add(option);
                 });
                 const serial = document.createElement('select');
@@ -639,14 +647,21 @@
                 quantity.min = '1';
                 quantity.value = '1';
                 quantity.required = true;
-                quantity.className = 'rounded-lg border border-gray-300 px-3 py-2 text-sm';
+                quantity.className = 'min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm';
                 quantity.setAttribute('aria-label', 'Jumlah');
+                const unit = document.createElement('span');
+                unit.dataset.itemUnit = '';
+                unit.className = 'whitespace-nowrap text-sm text-gray-500';
+                const quantityWrap = document.createElement('div');
+                quantityWrap.className = 'flex items-center gap-2';
+                quantityWrap.dataset.quantityWrap = '';
+                quantityWrap.append(quantity, unit);
                 const remove = document.createElement('button');
                 remove.type = 'button';
                 remove.dataset.removeItem = '';
                 remove.textContent = 'Hapus';
                 remove.className = 'rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 sm:col-start-4';
-                row.append(code, serial, quantity, remove);
+                row.append(code, serial, quantityWrap, remove);
                 document.querySelector('[data-items-container]').append(row);
                 attachItemRow(row);
                 reindexItemRows();

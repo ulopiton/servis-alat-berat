@@ -14,7 +14,7 @@
                     <div class="flex flex-wrap gap-2">
                         <button type="button" data-modal-open="driver-create"
                             class="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
-                            <span aria-hidden="true" class="text-lg leading-none">+</span> Tambah driver
+                            Tambah driver
                         </button>
                         <x-masterdata-import-modal entity="drivers" title="Driver"
                             endpoint="{{ route('masterdata.import', 'drivers') }}"

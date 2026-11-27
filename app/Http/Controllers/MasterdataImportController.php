@@ -3,16 +3,28 @@
 namespace App\Http\Controllers;
 
 use App\Services\AuditLog;
+use App\Support\ExcelSheetStyler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MasterdataImportController extends Controller
 {
     private const ENTITIES = [
         'items' => [
             'permission' => 'items.create',
+            'title' => 'Suku Cadang',
+            'template' => [
+                'code_item' => ['Kode Suku Cadang', 'SC-MSN-0001'],
+                'nama_item' => ['Nama Suku Cadang', 'Fuel Injector'],
+                'kategori_item' => ['Kategori', 'Filter'],
+                'satuan_item' => ['Satuan', 'pcs'],
+                'is_serialized' => ['Memiliki Nomor Seri', 'TRUE / FALSE'],
+                'serial_number' => ['Nomor Seri', 'SN-MSN-2026-503798'],
+                'tahun_produksi' => ['Tahun Produksi', '2026'],
+            ],
             'table' => 'items',
             'columns' => ['code_item', 'nama_item', 'kategori_item', 'satuan_item', 'is_serialized', 'serial_number', 'tahun_produksi'],
             'table_columns' => ['code_item', 'nama_item', 'kategori_item', 'satuan_item', 'is_serialized'],
@@ -30,6 +42,12 @@ class MasterdataImportController extends Controller
         ],
         'drivers' => [
             'permission' => 'drivers.create',
+            'title' => 'Driver',
+            'template' => [
+                'nama_driver' => ['Nama', 'Budi Santoso'],
+                'nik_driver' => ['NIK', '3174000000000001'],
+                'is_active' => ['Status', 'Aktif'],
+            ],
             'table' => 'drivers',
             'columns' => ['nama_driver', 'nik_driver', 'is_active'],
             'rules' => [
@@ -41,6 +59,12 @@ class MasterdataImportController extends Controller
         ],
         'mechanics' => [
             'permission' => 'mechanics.create',
+            'title' => 'Mekanik',
+            'template' => [
+                'mechanic_name' => ['Nama', 'Eko Tri Kurniawan'],
+                'mechanic_nik' => ['NIK', '1671010405893897'],
+                'is_active' => ['Status', 'Aktif'],
+            ],
             'table' => 'mechanics',
             'columns' => ['mechanic_name', 'mechanic_nik', 'is_active'],
             'rules' => [
@@ -53,6 +77,13 @@ class MasterdataImportController extends Controller
         ],
         'vehicles' => [
             'permission' => 'vehicles.create',
+            'title' => 'Kendaraan',
+            'template' => [
+                'plat_kendaraan' => ['Plat Kendaraan', 'BE 6234 USW'],
+                'nomor_body' => ['Nomor Body', 'BD-TYT-001'],
+                'merek_kendaraan' => ['Merek Kendaraan', 'Toyota Innova Reborn'],
+                'nama_driver' => ['Driver', '-'],
+            ],
             'table' => 'vehicles',
             'columns' => ['plat_kendaraan', 'nomor_body', 'merek_kendaraan', 'nama_driver'],
             'table_columns' => ['plat_kendaraan', 'nomor_body', 'merek_kendaraan', 'id_driver'],
@@ -66,6 +97,29 @@ class MasterdataImportController extends Controller
             'unique_in_file' => ['plat_kendaraan', 'nomor_body'],
         ],
     ];
+
+    public function template(Request $request, string $entity): StreamedResponse
+    {
+        abort_unless(isset(self::ENTITIES[$entity]), 404);
+        $config = self::ENTITIES[$entity];
+        abort_unless($request->user()->can($config['permission']), 403);
+
+        $headers = array_column($config['template'], 0);
+        $examples = array_column($config['template'], 1);
+        $spreadsheet = ExcelSheetStyler::build(
+            'Template Import '.$config['title'],
+            ['Isi data mulai baris di bawah contoh. Jangan ubah judul kolom.'],
+            $headers,
+            [$examples],
+            'Template',
+        );
+
+        return response()->streamDownload(
+            static fn () => ExcelSheetStyler::stream($spreadsheet),
+            'template-'.$entity.'.xlsx',
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        );
+    }
 
     public function store(Request $request, string $entity): JsonResponse
     {

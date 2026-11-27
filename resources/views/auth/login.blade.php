@@ -14,10 +14,7 @@
     <main class="flex min-h-screen items-center justify-center px-4 py-10">
         <div class="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
             <div class="mb-8 text-center">
-                <div
-                    class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-teal-600 text-xl font-bold text-white">
-                    AB
-                </div>
+                <x-icon name="logo" class="mx-auto mb-4 h-12 w-12 rounded-xl bg-teal-600 p-2 text-white" />
                 <h1 class="text-2xl font-semibold text-gray-900">Masuk ke Alat Berat</h1>
                 <p class="mt-2 text-sm text-gray-500">Masuk menggunakan akun admin atau accounting.</p>
             </div>
@@ -61,7 +58,7 @@
             @if ($setupAvailable)
                 <p class="mt-6 text-center text-sm text-gray-500">
                     Belum ada akun ?
-                    <a href="{{ route('setup') }}" class="font-medium text-teal-700 hover:underline">Buat Super Admin pertama</a>
+                    <a href="{{ route('setup') }}" class="font-medium text-teal-700 hover:underline">Daftar sebagai Admin</a>
                 </p>
             @endif
         </div>

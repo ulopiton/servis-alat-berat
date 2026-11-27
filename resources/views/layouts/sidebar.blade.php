@@ -11,7 +11,7 @@
     <div class="flex h-16 items-center px-2">
         <a href="{{ route('dashboard') }}" class="flex items-center space-x-2 rtl:space-x-reverse">
             <x-icon name="logo" class="bg-teal-700 text-white rounded-base p-1 w-10 h-10" />
-            <span class="self-center text-lg font-semibold whitespace-nowrap text-stone-900">Workshop</span>
+            <span class="self-center text-lg font-semibold whitespace-nowrap text-stone-900">Alat Berat</span>
         </a>
     </div>
 
@@ -151,15 +151,6 @@
                     <ul id="dropdown-report" class="hidden py-2 space-y-2">
                         <li>
                             @if (auth()->user()->can('reports.view'))
-                                <a href="{{ route('reports.show', 'stock-movements') }}"
-                                    class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
-                                    <x-icon name="report-stock" class="w-5 h-5" />
-                                    <span class="flex-1 ms-3 whitespace-nowrap">Pergerakan Suku Cadang</span>
-                                </a>
-                            @endif
-                        </li>
-                        <li>
-                            @if (auth()->user()->can('reports.view'))
                                 <a href="{{ route('reports.show', 'service-requests') }}"
                                     class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
                                     <x-icon name="report-service" class="w-5 h-5" />
@@ -173,6 +164,15 @@
                                     class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
                                     <x-icon name="report-work-order" class="w-5 h-5" />
                                     <span class="flex-1 ms-3 whitespace-nowrap">Work Order</span>
+                                </a>
+                            @endif
+                        </li>
+                        <li>
+                            @if (auth()->user()->can('reports.view'))
+                                <a href="{{ route('reports.show', 'stock-movements') }}"
+                                    class="flex items-center pl-4 px-2 py-1.5 text-stone-900 rounded-base hover:bg-teal-50 hover:text-teal-700 group">
+                                    <x-icon name="report-stock" class="w-5 h-5" />
+                                    <span class="flex-1 ms-3 whitespace-nowrap">Pergerakan Suku Cadang</span>
                                 </a>
                             @endif
                         </li>

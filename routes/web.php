@@ -26,6 +26,9 @@ Route::middleware('guest')->group(function () {
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
 Route::middleware(['auth', EnsureUserIsActive::class, 'throttle:mutations'])->group(function () {
+    Route::get('/api/masterdata/{entity}/template', [MasterdataImportController::class, 'template'])
+        ->middleware(['throttle:exports', 'permission:vehicles.create|items.create|mechanics.create|drivers.create'])
+        ->name('masterdata.template');
     Route::post('/api/masterdata/{entity}/import', [MasterdataImportController::class, 'store'])
         ->middleware(['throttle:import', 'permission:vehicles.create|items.create|mechanics.create|drivers.create'])
         ->name('masterdata.import');
@@ -41,7 +44,7 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'throttle:mutations'])->gr
 
     Route::get('/reports', [ReportController::class, 'index'])->middleware('permission:reports.view')->name('reports.index');
     Route::get('/reports/{report}/export/{format}', [ReportController::class, 'export'])
-        ->where('report', 'stock-movements|service-requests|work-orders')->where('format', 'csv|pdf')
+        ->where('report', 'stock-movements|service-requests|work-orders')->where('format', 'csv|pdf|xlsx')
         ->middleware(['throttle:exports', 'permission:reports.export'])->name('reports.export');
     Route::get('/reports/work-orders/{workOrder}/attachments/{attachment}', [ReportController::class, 'workOrderAttachment'])
         ->middleware('permission:reports.view')->name('reports.work-order-attachment');

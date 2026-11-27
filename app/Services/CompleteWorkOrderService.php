@@ -140,10 +140,6 @@ class CompleteWorkOrderService
                 ]);
             }
 
-            DB::table('service_requests')->where('request_number', $workOrder->request_number)->update([
-                'servis_status' => 'selesai',
-                'updated_at' => $now,
-            ]);
             DB::table('work_orders')->where('wo_number', $workOrderNumber)->update([
                 'mechanic_name' => $attributes['mechanic_name'] ?? null,
                 'completed_by' => $adminId,
@@ -152,6 +148,7 @@ class CompleteWorkOrderService
                 'completed_at' => $now,
                 'updated_at' => $now,
             ]);
+            self::closeRequestWhenAllWorkOrdersFinished($workOrder->request_number);
 
             return true;
         }, 3);
@@ -162,6 +159,25 @@ class CompleteWorkOrderService
                 'to_status' => 'finished',
             ]);
         }
+    }
+
+    /**
+     * A service request may have several active work orders; it is finished only when at least
+     * one work order is finished and none is still in progress (cancelled ones are ignored).
+     */
+    public static function closeRequestWhenAllWorkOrdersFinished(string $requestNumber): void
+    {
+        $workOrders = DB::table('work_orders')->where('request_number', $requestNumber);
+
+        if ((clone $workOrders)->where('wo_status', 'proccessed')->exists()
+            || ! (clone $workOrders)->where('wo_status', 'finished')->exists()) {
+            return;
+        }
+
+        DB::table('service_requests')->where('request_number', $requestNumber)->where('servis_status', 'proses')->update([
+            'servis_status' => 'selesai',
+            'updated_at' => now(),
+        ]);
     }
 
     private function fail(string $field, string $message): never

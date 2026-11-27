@@ -70,8 +70,15 @@
                                     <td class="px-6 py-4">
                                         {{ $user->created_at ? \Illuminate\Support\Carbon::parse($user->created_at)->format('d M Y H:i') : '-' }}
                                     </td>
+                                    @php
+                                        $isManageable = $user->role !== 'super_admin' || $canManageSuperAdmin;
+                                    @endphp
                                     <td class="px-6 py-4">
                                         <div class="flex justify-end gap-3">
+                                            @unless ($isManageable)
+                                                <span class="text-gray-400">—</span>
+                                            @endunless
+                                            @if ($isManageable)
                                             @can('users.update')
                                                 <button type="button" data-modal-open="edit-user-modal-{{ $user->id_user }}"
                                                     class="btn-edit"><x-icon name="edit" class="h-4 w-4" /> Edit
@@ -97,6 +104,7 @@
                                                             class="h-4 w-4" /> Hapus</button>
                                                 </form>
                                             @endcan
+                                            @endif
                                         </div>
                                     </td>
                                 </tr>
@@ -146,7 +154,10 @@
             </form>
         </dialog>
 
-        @foreach ($users as $user)
+        @php
+            $manageableUsers = $users->filter(fn($listedUser) => $listedUser->role !== 'super_admin' || $canManageSuperAdmin);
+        @endphp
+        @foreach ($manageableUsers as $user)
             @php
                 $isEditError = (int) old('editing_user_id') === (int) $user->id_user;
                 $editModalId = 'edit-user-modal-' . $user->id_user;

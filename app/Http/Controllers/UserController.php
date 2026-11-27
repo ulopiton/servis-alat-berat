@@ -27,13 +27,17 @@ class UserController extends Controller
         $users = User::query()
             ->with('roles:id,name')
             ->select('id_user', 'username', 'role', 'is_active', 'created_at', 'updated_at')
-            ->when(! $this->actorIsSuperAdmin(), fn ($query) => $query->where('role', '!=', 'super_admin'))
             ->when($search !== '', fn ($query) => $query->where('username', 'like', "%{$search}%"))
             ->orderBy('username')
             ->paginate(10)
             ->withQueryString();
 
-        return view('users.index', ['users' => $users, 'search' => $search, 'roles' => $this->assignableRoles()]);
+        return view('users.index', [
+            'users' => $users,
+            'search' => $search,
+            'roles' => $this->assignableRoles(),
+            'canManageSuperAdmin' => $this->actorIsSuperAdmin(),
+        ]);
     }
 
     public function create(): View

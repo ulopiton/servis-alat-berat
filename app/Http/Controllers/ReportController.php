@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Services\WorkOrderAttachments;
+use App\Support\ExcelSheetStyler;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
@@ -61,8 +63,8 @@ class ReportController extends Controller
                 'Nomor pengajuan, kendaraan, nomor body, sopir, atau keluhan',
                 ['Tanggal', 'Nomor pengajuan', 'Kendaraan', 'Nomor polisi', 'Nomor body', 'Nama sopir', 'Keluhan', 'Status persetujuan', 'Status servis', 'Dibuat oleh'],
                 $this->serviceRequestQuery($filters)
-                    ->orderByDesc('sr.created_at')
-                    ->orderByDesc('sr.request_number')
+                    ->orderByRaw('SUBSTR(sr.request_number, 5, 8) DESC')
+                    ->orderByRaw('SUBSTR(sr.request_number, -2) DESC')
                     ->paginate(15)
                     ->withQueryString()
                     ->through(fn ($row): array => [
@@ -85,8 +87,8 @@ class ReportController extends Controller
                 'Nomor WO, nomor pengajuan, kendaraan, atau keluhan',
                 ['Tanggal dibuat', 'Nomor work order', 'Nomor pengajuan', 'Kendaraan', 'Nomor polisi', 'Keluhan', 'Status approval', 'Status work order'],
                 $this->workOrderQuery($filters)
-                    ->orderByDesc('wo.created_at')
-                    ->orderByDesc('wo.wo_number')
+                    ->orderByRaw('SUBSTR(wo.wo_number, 4, 8) DESC')
+                    ->orderByRaw('SUBSTR(wo.wo_number, -3) DESC')
                     ->paginate(15)
                     ->withQueryString()
                     ->through(fn ($row): array => [
@@ -119,36 +121,46 @@ class ReportController extends Controller
     {
         abort_unless($request->user()->can('reports.export'), 403);
         abort_unless(in_array($report, self::REPORTS, true), 404);
-        abort_unless(in_array($format, ['csv', 'pdf'], true), 404);
+        abort_unless(in_array($format, ['csv', 'pdf', 'xlsx'], true), 404);
 
         $filters = $this->filterValues($this->validatedFilters($request), $this->filterPrefix($report));
         [$title, $headers, $rows] = $this->exportRows($report, $filters);
         $filename = $report.'-'.$filters['from'].'-sampai-'.$filters['to'];
 
+        if ($format === 'xlsx') {
+            $spreadsheet = ExcelSheetStyler::build(
+                $title,
+                ['Periode: '.$filters['from'].' s.d. '.$filters['to']],
+                $headers,
+                $rows,
+                $title,
+            );
+
+            return response()->streamDownload(
+                static fn () => ExcelSheetStyler::stream($spreadsheet),
+                $filename.'.xlsx',
+                ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+            );
+        }
+
         if ($format === 'csv') {
             return response()->streamDownload(function () use ($headers, $rows): void {
                 $output = fopen('php://output', 'wb');
                 fwrite($output, "\xEF\xBB\xBF");
-                fputcsv($output, $headers);
+                fputcsv($output, $headers, ';');
                 foreach ($rows as $row) {
-                    fputcsv($output, array_map(fn ($value) => $this->safeCsvValue((string) ($value ?? '')), $row));
+                    fputcsv($output, array_map(fn ($value) => $this->safeCsvValue((string) ($value ?? '')), $row), ';');
                 }
                 fclose($output);
             }, $filename.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
         }
 
-        $lines = [$title, 'Periode: '.$filters['from'].' s.d. '.$filters['to'], '', implode(' | ', $headers), str_repeat('-', 100)];
-        foreach ($rows as $row) {
-            $line = implode(' | ', array_map(static fn ($value): string => (string) ($value ?? '-'), $row));
-            foreach (explode("\n", wordwrap($line, 110, "\n", true)) as $wrappedLine) {
-                $lines[] = $wrappedLine;
-            }
-        }
-
-        return response($this->makePdf($title, $lines), 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="'.$filename.'.pdf"',
-        ]);
+        return Pdf::loadView('reports.export-pdf', [
+            'title' => $title,
+            'subtitle' => 'Periode: '.$filters['from'].' s.d. '.$filters['to'],
+            'headers' => $headers,
+            'rows' => $rows,
+        ])->setPaper('a4', 'landscape')->download($filename.'.pdf');
     }
 
     public function detail(Request $request, string $report, string $record): View
@@ -226,8 +238,8 @@ class ReportController extends Controller
                 ->leftJoin('users as poster', 'poster.id_user', '=', 'sr.posted_by')
                 ->where('sr.request_number', $record)
                 ->first([
-                    'sr.request_number', 'sr.created_at', 'sr.department', 'sr.driver_name', 'sr.last_km',
-                    'sr.complaint', 'sr.servis_request_status', 'sr.servis_status', 'sr.note', 'sr.posted_at',
+                    'sr.request_number', 'sr.created_at', 'sr.driver_name', 'sr.last_km',
+                    'sr.complaint', 'sr.servis_request_status', 'sr.servis_status', 'sr.posted_at',
                     'sr.cancel_reason', 'sr.cancelled_at',
                     'vehicle.plat_kendaraan', 'vehicle.nomor_body', 'vehicle.merek_kendaraan',
                     'driver.nama_driver as current_driver_name', 'creator.username as creator_name',
@@ -246,7 +258,6 @@ class ReportController extends Controller
                 'Driver pada pengajuan' => $serviceRequest->driver_name ?: '—',
                 'Driver kendaraan saat ini' => $serviceRequest->current_driver_name ?: '—',
                 'KM terakhir' => $serviceRequest->last_km === null ? '—' : number_format($serviceRequest->last_km).' km',
-                'Departemen' => $serviceRequest->department ?: '—',
                 'Keluhan' => $serviceRequest->complaint,
                 'Status persetujuan' => $this->requestStatus($serviceRequest->servis_request_status),
                 'Status servis' => $this->serviceStatus($serviceRequest->servis_status),
@@ -254,7 +265,6 @@ class ReportController extends Controller
                     'Alasan pembatalan' => $serviceRequest->cancel_reason ?: '—',
                     'Tanggal pembatalan' => $this->formatDate($serviceRequest->cancelled_at),
                 ] : []),
-                'Catatan' => $serviceRequest->note ?: '—',
                 'Tanggal diposting' => $this->formatDate($serviceRequest->posted_at),
                 'Diposting oleh' => $serviceRequest->poster_name ?: '—',
             ];
@@ -278,7 +288,7 @@ class ReportController extends Controller
                 ->first([
                     'wo.wo_number', 'wo.request_number', 'wo.created_at', 'wo.wo_status_approval', 'wo.wo_status',
                     'wo.cancel_reason', 'wo.cancelled_at',
-                    'sr.driver_name', 'sr.last_km', 'sr.complaint', 'sr.department',
+                    'sr.driver_name', 'sr.last_km', 'sr.complaint',
                     'vehicle.plat_kendaraan', 'vehicle.nomor_body', 'vehicle.merek_kendaraan',
                     'driver.nama_driver as current_driver_name',
                 ]);
@@ -301,7 +311,6 @@ class ReportController extends Controller
                 'Driver pada pengajuan' => $workOrder->driver_name ?: '—',
                 'Driver kendaraan saat ini' => $workOrder->current_driver_name ?: '—',
                 'KM terakhir' => $workOrder->last_km === null ? '—' : number_format($workOrder->last_km).' km',
-                'Departemen' => $workOrder->department ?: '—',
                 'Keluhan' => $workOrder->complaint,
             ];
 
@@ -653,65 +662,5 @@ class ReportController extends Controller
     private function safeCsvValue(string $value): string
     {
         return preg_match('/^[\s]*[=+@\-]/u', $value) ? "'".$value : $value;
-    }
-
-    private function makePdf(string $title, array $lines): string
-    {
-        $pages = array_chunk(array_map(fn (string $line): string => $this->pdfText($line), $lines), 52);
-        if ($pages === []) {
-            $pages = [[]];
-        }
-
-        $objects = [
-            1 => '<< /Type /Catalog /Pages 2 0 R >>',
-            3 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-        ];
-        $pageReferences = [];
-
-        foreach ($pages as $index => $pageLines) {
-            $pageObject = 4 + ($index * 2);
-            $contentObject = $pageObject + 1;
-            $pageReferences[] = $pageObject.' 0 R';
-            $content = "BT\n/F1 8 Tf\n40 800 Td\n12 TL\n";
-            foreach ($pageLines as $line) {
-                $content .= '('.$this->escapePdf($line).") Tj\nT*\n";
-            }
-            $content .= 'ET';
-            $objects[$pageObject] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 3 0 R >> >> /Contents '.$contentObject.' 0 R >>';
-            $objects[$contentObject] = '<< /Length '.strlen($content).">>\nstream\n".$content."\nendstream";
-        }
-
-        $objects[2] = '<< /Type /Pages /Kids ['.implode(' ', $pageReferences).'] /Count '.count($pages).' >>';
-        ksort($objects);
-
-        $pdf = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
-        $offsets = [0];
-        foreach ($objects as $number => $object) {
-            $offsets[$number] = strlen($pdf);
-            $pdf .= $number." 0 obj\n".$object."\nendobj\n";
-        }
-
-        $xrefOffset = strlen($pdf);
-        $size = max(array_keys($objects)) + 1;
-        $pdf .= "xref\n0 {$size}\n0000000000 65535 f \n";
-        for ($number = 1; $number < $size; $number++) {
-            $pdf .= sprintf("%010d 00000 n \n", $offsets[$number] ?? 0);
-        }
-        $pdf .= "trailer\n<< /Size {$size} /Root 1 0 R >>\nstartxref\n{$xrefOffset}\n%%EOF";
-
-        return $pdf;
-    }
-
-    private function pdfText(string $text): string
-    {
-        $ascii = function_exists('iconv') ? iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text) : false;
-        $text = $ascii !== false ? $ascii : preg_replace('/[^\x20-\x7E]/', '?', $text);
-
-        return preg_replace('/[\x00-\x1F\x7F]/', ' ', $text);
-    }
-
-    private function escapePdf(string $text): string
-    {
-        return str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $text);
     }
 }

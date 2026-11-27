@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Services\AuditLog;
 use App\Services\CompleteWorkOrderService;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -60,17 +59,14 @@ class WorkOrderController extends Controller
                 DB::raw('NULL as completing_admin'),
                 DB::raw('COALESCE(work_order_item_counts.item_count, 0) as item_count'),
             )
-            ->orderByDesc('wo.wo_number')
+            ->orderByRaw('SUBSTR(wo.wo_number, 4, 8) DESC')
+            ->orderByRaw('SUBSTR(wo.wo_number, -3) DESC')
             ->paginate(15)
             ->withQueryString();
 
         $validRequests = DB::table('service_requests as sr')
             ->join('vehicles as v', 'v.id_vehicle', '=', 'sr.id_vehicle')
-            ->leftJoin('work_orders as wo', fn ($join) => $join
-                ->on('wo.request_number', '=', 'sr.request_number')
-                ->where('wo.wo_status', '!=', 'cancelled'))
             ->where('sr.servis_status', 'proses')
-            ->whereNull('wo.wo_number')
             ->orderByDesc('sr.created_at')
             ->get([
                 'sr.request_number',
@@ -145,8 +141,14 @@ class WorkOrderController extends Controller
             ->leftJoin('drivers as d', 'd.id_driver', '=', 'v.id_driver')
             ->where('sr.request_number', $serviceRequest)
             ->first([
-                'sr.request_number', 'sr.driver_name', 'sr.last_km', 'sr.complaint',
-                'v.plat_kendaraan', 'v.nomor_body', 'v.merek_kendaraan', 'd.nama_driver as current_driver_name',
+                'sr.request_number',
+                'sr.driver_name',
+                'sr.last_km',
+                'sr.complaint',
+                'v.plat_kendaraan',
+                'v.nomor_body',
+                'v.merek_kendaraan',
+                'd.nama_driver as current_driver_name',
             ]);
 
         abort_if($details === null, 404);
@@ -159,7 +161,9 @@ class WorkOrderController extends Controller
         abort_unless($request->user()->can('work-orders.create'), 403);
         $validated = $request->validate([
             'request_number' => [
-                'required', 'string', 'max:20',
+                'required',
+                'string',
+                'max:20',
                 Rule::exists('service_requests', 'request_number')->where(fn ($query) => $query->where('servis_status', 'proses')),
             ],
             'tanggal_pengajuan' => ['required', 'date_format:Y-m-d'],
@@ -180,12 +184,11 @@ class WorkOrderController extends Controller
                     ->lockForUpdate()
                     ->first();
 
-                if ($serviceRequest === null
-                    || $serviceRequest->servis_status !== 'proses') {
+                if (
+                    $serviceRequest === null
+                    || $serviceRequest->servis_status !== 'proses'
+                ) {
                     $this->fail('request_number', 'Catatan servis harus masih dalam proses.');
-                }
-                if (DB::table('work_orders')->where('request_number', $validated['request_number'])->where('wo_status', '!=', 'cancelled')->exists()) {
-                    $this->fail('request_number', 'Pengajuan servis ini masih memiliki work order yang aktif.');
                 }
 
                 $codes = collect($validated['items'])->pluck('code_item')->unique()->values();
@@ -193,7 +196,7 @@ class WorkOrderController extends Controller
                 $serials = [];
                 $nonSerializedCodes = [];
                 $workOrderItems = [];
-                $date = Carbon::createFromFormat('Y-m-d', $validated['tanggal_pengajuan'])->startOfDay();
+                $date = Carbon::createFromFormat('Y-m-d', $validated['tanggal_pengajuan'])->setTimeFrom(now());
 
                 foreach ($validated['items'] as $lineNumber => $line) {
                     $item = $items->get($line['code_item']);
@@ -233,18 +236,14 @@ class WorkOrderController extends Controller
                     ];
                 }
 
-                try {
-                    DB::table('work_orders')->insert([
-                        'wo_number' => $workOrderNumber,
-                        'request_number' => $validated['request_number'],
-                        'wo_status_approval' => 'submitted',
-                        'wo_status' => 'proccessed',
-                        'created_at' => $date,
-                        'updated_at' => now(),
-                    ]);
-                } catch (UniqueConstraintViolationException) {
-                    $this->fail('request_number', 'Pengajuan servis ini masih memiliki work order yang aktif.');
-                }
+                DB::table('work_orders')->insert([
+                    'wo_number' => $workOrderNumber,
+                    'request_number' => $validated['request_number'],
+                    'wo_status_approval' => 'submitted',
+                    'wo_status' => 'proccessed',
+                    'created_at' => $date,
+                    'updated_at' => now(),
+                ]);
 
                 DB::table('work_order_items')->insert($workOrderItems);
                 if ($serials !== []) {
@@ -303,7 +302,9 @@ class WorkOrderController extends Controller
     {
         $validated = $request->validate([
             'request_number' => [
-                'required', 'string', 'max:20',
+                'required',
+                'string',
+                'max:20',
                 Rule::exists('service_requests', 'request_number')->where(fn ($query) => $query->where('servis_status', 'proses')),
             ],
             'tanggal_pengajuan' => ['required', 'date_format:Y-m-d'],
@@ -384,7 +385,7 @@ class WorkOrderController extends Controller
             }
             DB::table('work_orders')->where('wo_number', $workOrder)->update([
                 'request_number' => $validated['request_number'],
-                'created_at' => Carbon::createFromFormat('Y-m-d', $validated['tanggal_pengajuan'])->startOfDay(),
+                'created_at' => Carbon::createFromFormat('Y-m-d', $validated['tanggal_pengajuan'])->setTimeFrom(Carbon::parse($locked->created_at)),
                 'wo_status_approval' => 'submitted',
                 'updated_at' => now(),
             ]);
@@ -443,6 +444,7 @@ class WorkOrderController extends Controller
                 'updated_at' => $now,
             ];
             DB::table('work_orders')->where('wo_number', $workOrder)->update($cancellation + ['wo_status' => 'cancelled']);
+            CompleteWorkOrderService::closeRequestWhenAllWorkOrdersFinished($current->request_number);
 
             return true;
         });
@@ -456,7 +458,7 @@ class WorkOrderController extends Controller
 
     private function newWorkOrderNumber(): string
     {
-        $prefix = 'WO'.now()->format('ymd');
+        $prefix = 'WO-'.now()->format('Ymd').'-';
         $sequence = DB::table('work_orders')->where('wo_number', 'like', "{$prefix}%")->count() + 1;
 
         abort_if($sequence > 999, 422, 'Batas 999 work order per hari sudah tercapai.');
@@ -464,8 +466,7 @@ class WorkOrderController extends Controller
         do {
             $number = $prefix
                 .Str::upper(Str::random(5))
-                .str_pad((string) $sequence, 3, '0', STR_PAD_LEFT)
-                .Str::upper(Str::random(4));
+                .str_pad((string) $sequence, 3, '0', STR_PAD_LEFT);
         } while (DB::table('work_orders')->where('wo_number', $number)->exists());
 
         return $number;

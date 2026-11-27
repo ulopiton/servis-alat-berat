@@ -39,9 +39,22 @@ class RolePermissionSeeder extends Seeder
         'users.delete',
     ];
 
+    /**
+     * Permissions that no longer exist: manual stock movement edits and hard deletes
+     * of service requests / work orders are replaced by cancellation.
+     */
+    public const OBSOLETE = [
+        'service-requests.submit',
+        'service-requests.delete',
+        'work-orders.delete',
+        'stock-movements.update',
+        'stock-movements.delete',
+    ];
+
     public function run(): void
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
+        Permission::query()->whereIn('name', self::OBSOLETE)->get()->each->delete();
         $permissions = collect(self::MATRIX)->flatMap(fn (array $actions, string $resource) => collect($actions)
             ->map(fn (string $action) => Permission::findOrCreate("{$resource}.{$action}", 'web')));
         $admin = Role::findOrCreate('admin', 'web');

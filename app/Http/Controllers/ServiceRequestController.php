@@ -8,10 +8,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ServiceRequestController extends Controller
 {
+    private const ACTIVE_REQUEST_MESSAGE = 'Kendaraan ini masih memiliki pengajuan servis yang sedang diproses.';
+
     public function index(Request $request): View
     {
         $filters = $request->validate([
@@ -34,7 +37,7 @@ class ServiceRequestController extends Controller
                 ->orWhere('d.nama_driver', 'like', "%{$search}%")))
             ->select('sr.request_number', 'sr.complaint', 'sr.last_km', 'sr.driver_name', 'sr.servis_status', 'sr.created_at',
                 'v.plat_kendaraan', 'v.nomor_body', 'v.merek_kendaraan', 'd.nama_driver as current_driver_name')
-            ->orderByDesc('sr.created_at')->orderByDesc('sr.request_number')
+            ->orderByRaw('SUBSTR(sr.request_number, 5, 8) DESC')->orderByRaw('SUBSTR(sr.request_number, -2) DESC')
             ->paginate(15)->withQueryString();
 
         $counts = DB::table('service_requests')
@@ -84,26 +87,37 @@ class ServiceRequestController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $this->validateRequest($request, creating: true);
-        $requestNumber = $this->newRequestNumber();
         $userId = (int) $request->user()->id_user;
         $now = now();
 
-        DB::table('service_requests')->insert([
-            'request_number' => $requestNumber,
-            'parent_request_number' => $validated['parent_request_number'] ?? null,
-            'id_vehicle' => $validated['id_vehicle'],
-            'driver_name' => $this->driverForVehicle((int) $validated['id_vehicle']),
-            'complaint' => $validated['complaint'],
-            'last_km' => $validated['last_km'] ?? null,
-            'servis_request_status' => 'diterima',
-            'servis_status' => 'proses',
-            'created_by' => $userId,
-            'posted_by' => $userId,
-            'posted_at' => $now,
-            'updated_by' => null,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
+        $requestNumber = DB::transaction(function () use ($validated, $userId, $now): string {
+            DB::table('vehicles')->where('id_vehicle', $validated['id_vehicle'])->lockForUpdate()->first();
+
+            if ($this->vehicleHasActiveRequest((int) $validated['id_vehicle'])) {
+                throw ValidationException::withMessages(['id_vehicle' => self::ACTIVE_REQUEST_MESSAGE]);
+            }
+
+            $requestNumber = $this->newRequestNumber();
+
+            DB::table('service_requests')->insert([
+                'request_number' => $requestNumber,
+                'parent_request_number' => $validated['parent_request_number'] ?? null,
+                'id_vehicle' => $validated['id_vehicle'],
+                'driver_name' => $this->driverForVehicle((int) $validated['id_vehicle']),
+                'complaint' => $validated['complaint'],
+                'last_km' => $validated['last_km'] ?? null,
+                'servis_request_status' => 'diterima',
+                'servis_status' => 'proses',
+                'created_by' => $userId,
+                'posted_by' => $userId,
+                'posted_at' => $now,
+                'updated_by' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            return $requestNumber;
+        });
 
         return redirect()->route('pengajuan.show', $requestNumber)
             ->with('success', 'Catatan servis berhasil disimpan dan siap dibuatkan work order.');
@@ -128,7 +142,7 @@ class ServiceRequestController extends Controller
         return view('service-requests.form', [
             'serviceRequest' => $serviceRequest,
             'parentRequest' => null,
-            'vehicles' => $this->vehicles(),
+            'vehicles' => $this->vehicles($serviceRequest->request_number),
         ]);
     }
 
@@ -137,6 +151,10 @@ class ServiceRequestController extends Controller
         $current = $this->findRequest($serviceRequest);
         $this->assertEditable($current);
         $validated = $this->validateRequest($request);
+
+        if ($this->vehicleHasActiveRequest((int) $validated['id_vehicle'], $serviceRequest)) {
+            throw ValidationException::withMessages(['id_vehicle' => self::ACTIVE_REQUEST_MESSAGE]);
+        }
 
         DB::table('service_requests')->where('request_number', $serviceRequest)->update([
             'id_vehicle' => $validated['id_vehicle'],
@@ -228,10 +246,24 @@ class ServiceRequestController extends Controller
             && ! DB::table('work_orders')->where('request_number', $serviceRequest->request_number)->exists(), 403);
     }
 
-    private function vehicles()
+    private function vehicleHasActiveRequest(int $vehicleId, ?string $exceptRequestNumber = null): bool
+    {
+        return DB::table('service_requests')
+            ->where('id_vehicle', $vehicleId)
+            ->where('servis_status', 'proses')
+            ->when($exceptRequestNumber !== null, fn ($query) => $query->where('request_number', '!=', $exceptRequestNumber))
+            ->exists();
+    }
+
+    private function vehicles(?string $exceptRequestNumber = null)
     {
         return DB::table('vehicles as v')->leftJoin('drivers as d', 'd.id_driver', '=', 'v.id_driver')
             ->where('v.is_active', true)
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')
+                ->from('service_requests as active_sr')
+                ->whereColumn('active_sr.id_vehicle', 'v.id_vehicle')
+                ->where('active_sr.servis_status', 'proses')
+                ->when($exceptRequestNumber !== null, fn ($inner) => $inner->where('active_sr.request_number', '!=', $exceptRequestNumber)))
             ->orderBy('v.plat_kendaraan')
             ->get(['v.id_vehicle', 'v.plat_kendaraan', 'v.merek_kendaraan', 'v.nomor_body', 'd.nama_driver']);
     }
@@ -244,7 +276,7 @@ class ServiceRequestController extends Controller
 
     private function newRequestNumber(): string
     {
-        $prefix = 'SRV'.now()->format('ymd');
+        $prefix = 'SRV-'.now()->format('Ymd').'-';
         $sequence = DB::table('service_requests')->where('request_number', 'like', "{$prefix}%")->count() + 1;
 
         abort_if($sequence > 99, 422, 'Batas 99 pengajuan servis per hari sudah tercapai.');
@@ -252,8 +284,7 @@ class ServiceRequestController extends Controller
         do {
             $requestNumber = $prefix
                 .Str::upper(Str::random(5))
-                .str_pad((string) $sequence, 2, '0', STR_PAD_LEFT)
-                .Str::upper(Str::random(4));
+                .str_pad((string) $sequence, 2, '0', STR_PAD_LEFT);
         } while (DB::table('service_requests')->where('request_number', $requestNumber)->exists());
 
         return $requestNumber;
