@@ -260,6 +260,7 @@
             });
 
             document.querySelectorAll('dialog').forEach((dialog) => {
+                dialog.addEventListener('cancel', (event) => event.preventDefault());
                 dialog.addEventListener('close', () => resetMechanicForm(dialog));
             });
         </script>

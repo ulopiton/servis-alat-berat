@@ -257,11 +257,7 @@
             });
 
             document.querySelectorAll('dialog').forEach((dialog) => {
-                dialog.addEventListener('click', (event) => {
-                    if (event.target === dialog) {
-                        dialog.close();
-                    }
-                });
+                dialog.addEventListener('cancel', (event) => event.preventDefault());
             });
         </script>
     </section>
