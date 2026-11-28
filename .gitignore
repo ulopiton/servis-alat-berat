@@ -1,0 +1,37 @@
+# Dependensi & hasil build
+/vendor
+/node_modules
+/public/build
+/public/hot
+/public/storage
+
+# Rahasia & konfigurasi lokal
+.env
+.env.*
+!.env.example
+auth.json
+
+# Runtime / cache
+/storage/*.key
+/storage/pail
+/.phpunit.cache
+.phpunit.result.cache
+
+# Database lokal
+/database/*.sqlite*
+
+# Log
+*.log
+npm-debug.log*
+yarn-error.log
+
+# IDE & OS
+/.idea
+/.fleet
+/.nova
+/.zed
+Thumbs.db
+.DS_Store
+
+# Pengaturan alat AI lokal
+/.claude/settings.local.json
