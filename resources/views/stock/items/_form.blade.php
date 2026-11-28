@@ -87,8 +87,9 @@
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h3 class="text-sm font-semibold text-gray-900">Nomor seri dan tahun produksi</h3>
-                    <p class="mt-1 text-xs text-gray-500">Satu baris untuk setiap unit. Boleh dikosongkan dan
-                        ditambahkan nanti.</p>
+                    <p class="mt-1 text-xs text-gray-500">
+                        Satu baris untuk setiap unit.
+                    </p>
                 </div>
                 <button type="button" data-add-serial-row
                     class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700">Tambah

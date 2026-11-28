@@ -8,14 +8,29 @@
             <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h1 class="text-2xl font-semibold text-gray-900">Pencatatan pengajuan servis</h1>
-                    <p class="mt-1 text-sm text-gray-500">Masukkan data dari kertas yang diserahkan mekanik. Catatan langsung
-                        siap diproses menjadi work order.</p>
+                    <p class="mt-1 text-sm text-gray-500">
+                        Masukkan data dari kertas yang diserahkan mekanik. Catatan langsung siap diproses menjadi work order.
+                    </p>
                 </div>
-                @if (auth()->user()->can('service-requests.create'))
-                    <button type="button" data-service-request-open
-                        class="rounded-lg bg-teal-700 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-teal-800">
-                        Catat servis</button>
-                @endif
+                <div class="flex flex-wrap gap-2">
+                    <x-guide-modal id="service-request-guide" title="Petunjuk Pengajuan Servis">
+                        <ol class="list-decimal space-y-2 pl-5">
+                            <li>Klik <strong>Catat Pengajuan</strong> untuk memasukkan data dari kertas yang diserahkan mekanik.</li>
+                            <li>Pilih <strong>plat kendaraan / nomor body</strong>. Driver dan detail kendaraan akan menyesuaikan.</li>
+                            <li>Isi <strong>KM terakhir</strong> dan tulis <strong>keluhan mekanik</strong> dengan jelas.</li>
+                            <li>Simpan. Nomor pengajuan dibuat otomatis dan catatan siap diproses menjadi work order.</li>
+                            <li>Gunakan kartu status (Semua, Dalam proses, Selesai, Dibatalkan) dan kolom pencarian untuk memfilter data.</li>
+                            <li>Klik <strong>Lihat detail</strong> untuk melihat riwayat pengajuan.</li>
+                            <li>Tombol <strong>Buat pengajuan lanjutan</strong> hanya muncul pada pengajuan berstatus Selesai.</li>
+                        </ol>
+                    </x-guide-modal>
+                    @if (auth()->user()->can('service-requests.create'))
+                        <button type="button" data-service-request-open
+                            class="rounded-lg bg-teal-700 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-teal-800">
+                            Catat Pengajuan
+                        </button>
+                    @endif
+                </div>
             </div>
             @if (session('success'))
                 <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}

@@ -9,7 +9,7 @@
 
 <div>
     <label for="driver-name-{{ $formKey }}" class="mb-2 block text-sm font-medium text-gray-900">Nama driver</label>
-    <input id="driver-name-{{ $formKey }}" name="nama_driver" maxlength="255" required value="{{ $nameValue }}"
+    <input id="driver-name-{{ $formKey }}" name="nama_driver" maxlength="255" required pattern="[A-Za-z\s]+" title="Nama hanya boleh berisi huruf dan spasi" value="{{ $nameValue }}"
         class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
     @if ($showErrors)
         @error('nama_driver', 'driver')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
@@ -18,7 +18,7 @@
 
 <div>
     <label for="driver-nik-{{ $formKey }}" class="mb-2 block text-sm font-medium text-gray-900">NIK</label>
-    <input id="driver-nik-{{ $formKey }}" name="nik_driver" maxlength="16" required value="{{ $nikValue }}"
+    <input id="driver-nik-{{ $formKey }}" name="nik_driver" maxlength="16" inputmode="numeric" required pattern="[0-9]+" title="NIK hanya boleh berisi angka" value="{{ $nikValue }}"
         class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
     @if ($showErrors)
         @error('nik_driver', 'driver')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror

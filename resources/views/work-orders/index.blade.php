@@ -37,12 +37,25 @@
                     <h1 class="text-2xl font-semibold text-gray-900">Work Order</h1>
                     <p class="mt-1 text-sm text-gray-500">Buat work order dari catatan servis dan kirim untuk approval.</p>
                 </div>
-                @can('work-orders.create')
-                    <button type="button" data-work-order-create
-                        class="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800">
-                        Buat Work Order
-                    </button>
-                @endcan
+                <div class="flex flex-wrap gap-2">
+                    <x-guide-modal id="work-order-guide" title="Petunjuk Work Order">
+                        <ol class="list-decimal space-y-2 pl-5">
+                            <li>Klik <strong>Buat Work Order</strong>, lalu pilih <strong>nomor pengajuan servis</strong>. Data kendaraan terisi otomatis.</li>
+                            <li>Isi tanggal pengajuan, lalu tambahkan <strong>suku cadang</strong>: pilih item, pilih nomor seri untuk item berseri (quantity 1), atau isi quantity.</li>
+                            <li>Lampirkan dokumen/foto bila ada, lalu simpan. Work order dikirim untuk <strong>approval</strong>.</li>
+                            <li>Status approval: <em>Menunggu approval</em> &rarr; <em>Disetujui</em> atau <em>Ditolak</em>. Alasan penolakan tampil di kolom status.</li>
+                            <li>Jika <strong>ditolak</strong>, klik <strong>Edit &amp; ajukan ulang</strong>, perbaiki data, lalu kirim kembali.</li>
+                            <li>Setelah <strong>disetujui</strong> dan pekerjaan selesai, klik <strong>Selesaikan</strong> dan ubah status menjadi Selesai.</li>
+                            <li><strong>Batalkan</strong> memerlukan alasan. Data tidak dihapus dan alasan tampil di laporan.</li>
+                        </ol>
+                    </x-guide-modal>
+                    @can('work-orders.create')
+                        <button type="button" data-work-order-create
+                            class="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800">
+                            Buat Work Order
+                        </button>
+                    @endcan
+                </div>
             </div>
 
             @if (session('success'))

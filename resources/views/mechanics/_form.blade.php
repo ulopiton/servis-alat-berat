@@ -10,7 +10,7 @@
     <label for="{{ $formIdPrefix }}-mechanic_name" class="mb-2 block text-sm font-medium text-gray-900">Nama
         mekanik</label>
     <input id="{{ $formIdPrefix }}-mechanic_name" name="mechanic_name" type="text" maxlength="255"
-        data-original-value="{{ $mechanicName }}" autocomplete="off" placeholder="Masukkan nama mekanik" required
+        data-original-value="{{ $mechanicName }}" autocomplete="off" placeholder="Masukkan nama mekanik" required pattern="[A-Za-z\s]+" title="Nama hanya boleh berisi huruf dan spasi"
         value="{{ $useOldInput ? old('mechanic_name', $mechanicName) : $mechanicName }}"
         class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
     @if ($useOldInput)

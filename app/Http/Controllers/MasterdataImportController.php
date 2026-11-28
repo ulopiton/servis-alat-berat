@@ -51,7 +51,7 @@ class MasterdataImportController extends Controller
             'table' => 'drivers',
             'columns' => ['nama_driver', 'nik_driver', 'is_active'],
             'rules' => [
-                'nama_driver' => ['required', 'string', 'max:255', 'unique:drivers,nama_driver'],
+                'nama_driver' => ['required', 'string', 'max:255', 'regex:/^[\pL ]+$/u', 'unique:drivers,nama_driver'],
                 'nik_driver' => ['required', 'string', 'digits:16', 'unique:drivers,nik_driver'],
                 'is_active' => ['required', 'boolean'],
             ],
@@ -68,7 +68,7 @@ class MasterdataImportController extends Controller
             'table' => 'mechanics',
             'columns' => ['mechanic_name', 'mechanic_nik', 'is_active'],
             'rules' => [
-                'mechanic_name' => ['required', 'string', 'max:255', 'unique:mechanics,mechanic_name'],
+                'mechanic_name' => ['required', 'string', 'max:255', 'regex:/^[\pL ]+$/u', 'unique:mechanics,mechanic_name'],
                 'mechanic_nik' => ['required', 'string', 'digits:16', 'unique:mechanics,mechanic_nik'],
                 'is_active' => ['required', 'boolean'],
             ],

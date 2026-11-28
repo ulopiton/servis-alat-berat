@@ -51,9 +51,12 @@ class MechanicController extends Controller
     {
         abort_unless($request->user()->can('mechanics.create'), 403);
         $validated = $request->validate([
-            'mechanic_name' => ['required', 'string', 'max:255', 'unique:mechanics,mechanic_name'],
+            'mechanic_name' => ['required', 'string', 'max:255', 'regex:/^[\pL ]+$/u', 'unique:mechanics,mechanic_name'],
             'mechanic_nik' => ['required', 'string', 'digits:16', 'unique:mechanics,mechanic_nik'],
             'is_active' => ['nullable', 'boolean'],
+        ], [
+            'mechanic_name.regex' => 'Nama hanya boleh berisi huruf dan spasi.',
+            'mechanic_nik.digits' => 'NIK hanya boleh berisi 16 digit angka.',
         ]);
         $validated['is_active'] = $request->boolean('is_active');
 
@@ -74,6 +77,7 @@ class MechanicController extends Controller
                 'required',
                 'string',
                 'max:255',
+                'regex:/^[\pL ]+$/u',
                 Rule::unique('mechanics', 'mechanic_name')->ignore($mechanic, 'id_mechanic'),
             ],
             'mechanic_nik' => [
@@ -83,6 +87,9 @@ class MechanicController extends Controller
                 Rule::unique('mechanics', 'mechanic_nik')->ignore($mechanic, 'id_mechanic'),
             ],
             'is_active' => ['nullable', 'boolean'],
+        ], [
+            'mechanic_name.regex' => 'Nama hanya boleh berisi huruf dan spasi.',
+            'mechanic_nik.digits' => 'NIK hanya boleh berisi 16 digit angka.',
         ]);
 
         DB::transaction(function () use ($mechanic, $validated): void {

@@ -32,9 +32,12 @@ class DriverController extends Controller
     {
         abort_unless($request->user()->can('drivers.create'), 403);
         $validated = $request->validateWithBag('driver', [
-            'nama_driver' => ['required', 'string', 'max:255', 'unique:drivers,nama_driver'],
-            'nik_driver' => ['required', 'string', 'max:16', 'unique:drivers,nik_driver'],
+            'nama_driver' => ['required', 'string', 'max:255', 'regex:/^[\pL ]+$/u', 'unique:drivers,nama_driver'],
+            'nik_driver' => ['required', 'string', 'max:16', 'regex:/^[0-9]+$/', 'unique:drivers,nik_driver'],
             'is_active' => ['nullable', 'boolean'],
+        ], [
+            'nama_driver.regex' => 'Nama hanya boleh berisi huruf dan spasi.',
+            'nik_driver.regex' => 'NIK hanya boleh berisi angka.',
         ]);
 
         DB::table('drivers')->insert([
@@ -49,9 +52,12 @@ class DriverController extends Controller
     {
         abort_unless($request->user()->can('drivers.update'), 403);
         $validated = $request->validateWithBag('driver', [
-            'nama_driver' => ['required', 'string', 'max:255', Rule::unique('drivers', 'nama_driver')->ignore($driver, 'id_driver')],
-            'nik_driver' => ['required', 'string', 'max:16', Rule::unique('drivers', 'nik_driver')->ignore($driver, 'id_driver')],
+            'nama_driver' => ['required', 'string', 'max:255', 'regex:/^[\pL ]+$/u', Rule::unique('drivers', 'nama_driver')->ignore($driver, 'id_driver')],
+            'nik_driver' => ['required', 'string', 'max:16', 'regex:/^[0-9]+$/', Rule::unique('drivers', 'nik_driver')->ignore($driver, 'id_driver')],
             'is_active' => ['nullable', 'boolean'],
+        ], [
+            'nama_driver.regex' => 'Nama hanya boleh berisi huruf dan spasi.',
+            'nik_driver.regex' => 'NIK hanya boleh berisi angka.',
         ]);
 
         $updated = DB::table('drivers')->where('id_driver', $driver)->update([
