@@ -1,0 +1,175 @@
+/* Universal toast notifications (resources/js/toast.js). */
+
+/* Colors. Dark mode follows a "dark" class or data-theme="dark" on any ancestor. */
+.toast-host {
+    --toast-background: #ffffff;
+    --toast-border: #e5e7eb;
+    --toast-title: #111827;
+    --toast-text: #4b5563;
+    --toast-hover: #f3f4f6;
+    --toast-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.12), 0 4px 10px -6px rgb(0 0 0 / 0.1);
+}
+
+.dark .toast-host,
+[data-theme="dark"] .toast-host {
+    --toast-background: #1f2937;
+    --toast-border: #374151;
+    --toast-title: #f9fafb;
+    --toast-text: #d1d5db;
+    --toast-hover: #374151;
+    --toast-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.5);
+}
+
+.toast--success {
+    --toast-accent: #0d9488;
+}
+
+.toast--error {
+    --toast-accent: #dc2626;
+}
+
+.toast--warning {
+    --toast-accent: #d97706;
+}
+
+.toast--info {
+    --toast-accent: #2563eb;
+}
+
+/* Container. The padding leaves room for the shadows inside the scroll area. */
+.toast-host {
+    position: fixed;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 26rem;
+    max-height: 100dvh;
+    padding: 1rem;
+    overflow: hidden auto;
+    pointer-events: none;
+}
+
+.toast-host:empty {
+    display: none;
+}
+
+.toast-host[data-position^="top"] {
+    top: 0;
+}
+
+.toast-host[data-position^="bottom"] {
+    bottom: 0;
+}
+
+.toast-host[data-position$="left"] {
+    left: 0;
+}
+
+.toast-host[data-position$="right"] {
+    right: 0;
+}
+
+.toast-host[data-position$="center"] {
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+/* Toast */
+.toast {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem 1rem;
+    overflow: hidden;
+    border: 1px solid var(--toast-border);
+    border-radius: 0.75rem;
+    background: var(--toast-background);
+    box-shadow: var(--toast-shadow);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    text-align: left;
+    pointer-events: auto;
+}
+
+.toast__icon {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--toast-accent) 14%, transparent);
+    color: var(--toast-accent);
+}
+
+.toast__icon svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+.toast__body {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.toast__title {
+    margin: 0;
+    color: var(--toast-title);
+    font-weight: 600;
+}
+
+.toast__message {
+    margin: 0.125rem 0 0;
+    color: var(--toast-text);
+}
+
+.toast__list {
+    padding-left: 1rem;
+    list-style: disc;
+}
+
+.toast__close {
+    flex-shrink: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: -0.125rem -0.25rem 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--toast-text);
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.toast__close:hover,
+.toast__close:focus-visible {
+    background: var(--toast-hover);
+    color: var(--toast-title);
+}
+
+.toast__progress {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 0.1875rem;
+    background: var(--toast-accent);
+    transform-origin: left;
+}
+
+/* Full width on phones */
+@media (max-width: 480px) {
+    .toast-host {
+        max-width: 100%;
+        padding: 0.75rem;
+    }
+}

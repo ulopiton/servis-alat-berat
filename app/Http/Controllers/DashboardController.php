@@ -53,7 +53,6 @@ class DashboardController extends Controller
             }))
             ->get(['sr.servis_status', 'sr.created_at']);
 
-        $processingServices = 0;
         $completedServices = 0;
 
         foreach ($serviceRequests as $serviceRequest) {
@@ -62,25 +61,16 @@ class DashboardController extends Controller
                 $requestTrend[$bucket]++;
             }
 
-            if ($serviceRequest->servis_status === 'proses') {
-                $processingServices++;
-            } elseif ($serviceRequest->servis_status === 'selesai') {
+            if ($serviceRequest->servis_status === 'selesai') {
                 $completedServices++;
             }
         }
 
-        $inventory = (object) [
-            'total_items' => DB::table('items')->count(),
-            'serialized_units' => DB::table('item_units')->count(),
-            'available_units' => DB::table('item_units')->where('status', 'available')->count(),
-        ];
-
-        $workOrderCounts = DB::table('work_orders')
+        $approvedWorkOrders = DB::table('work_orders')
             ->whereBetween('created_at', [$start, $end])
             ->where('wo_status', '!=', 'cancelled')
-            ->selectRaw("SUM(CASE WHEN wo_status_approval = 'submitted' THEN 1 ELSE 0 END) as pending")
-            ->selectRaw("SUM(CASE WHEN wo_status_approval = 'approved' THEN 1 ELSE 0 END) as approved")
-            ->first();
+            ->where('wo_status_approval', 'approved')
+            ->count();
 
         $periodLabel = match ($period) {
             'day' => $selectedDate->format('d M Y'),
@@ -100,14 +90,9 @@ class DashboardController extends Controller
             'selectedDate' => $selectedDate->toDateString(),
             'periodLabel' => $periodLabel,
             'labels' => $labels,
-            'inventory' => $inventory,
             'requestCount' => $serviceRequests->count(),
-            'processingServices' => $processingServices,
             'completedServices' => $completedServices,
-            'pendingApprovals' => (int) ($workOrderCounts->pending ?? 0),
-            'approvedWorkOrders' => (int) ($workOrderCounts->approved ?? 0),
-            'serializedUnits' => $inventory->serialized_units,
-            'availableUnits' => $inventory->available_units,
+            'approvedWorkOrders' => $approvedWorkOrders,
             'returnTotal' => array_sum($returns),
             'stockOutTotal' => array_sum($stockOut),
             'stockOut' => $stockOut,

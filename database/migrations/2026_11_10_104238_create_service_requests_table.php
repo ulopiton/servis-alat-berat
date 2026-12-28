@@ -13,7 +13,6 @@ return new class extends Migration
     {
         Schema::create('service_requests', function (Blueprint $table) {
             $table->string('request_number', 20)->primary();
-            $table->string('parent_request_number', 20)->nullable();
             $table->unsignedBigInteger('id_vehicle');
             $table->string('driver_name')->nullable();
             $table->unsignedInteger('last_km')->nullable();
@@ -34,7 +33,7 @@ return new class extends Migration
             // Mendukung filter status + urutan tanggal pada daftar pengajuan.
             $table->index(['servis_status', 'created_at'], 'service_requests_status_created_at_index');
 
-            // vehicle: plat kendaraan, nomor body, merek kendaraan, nama supir, nik supir.
+            // vehicle: plat kendaraan, nomor body, merek kendaraan, nama supir.
             $table->foreign('id_vehicle', 'fk_vehicle_sr')
                 ->references('id_vehicle')
                 ->on('vehicles')
@@ -59,11 +58,6 @@ return new class extends Migration
                 ->on('users')
                 ->onDelete('no action')
                 ->onUpdate('no action');
-
-            $table->foreign('parent_request_number')
-                ->references('request_number')
-                ->on('service_requests')
-                ->nullOnDelete();
         });
     }
 

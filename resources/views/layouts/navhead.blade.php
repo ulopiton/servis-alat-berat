@@ -144,6 +144,12 @@
                             </div>
                         </div>
                     @endcan
+                    <button type="button" data-theme-toggle aria-label="Mode gelap" title="Mode gelap"
+                        aria-pressed="{{ request()->cookie('theme') === 'dark' ? 'true' : 'false' }}"
+                        class="flex h-9 w-9 items-center justify-center rounded-full text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200">
+                        <x-icon name="moon" class="h-5 w-5 dark:hidden" />
+                        <x-icon name="sun" class="hidden h-5 w-5 dark:block" />
+                    </button>
                     <button type="button" id="user-menu-button" data-dropdown-toggle="user-dropdown"
                         data-dropdown-placement="bottom-end" aria-haspopup="true" aria-label="Menu pengguna"
                         class="flex items-center rounded-full focus:outline-none focus:ring-2 focus:ring-gray-200">

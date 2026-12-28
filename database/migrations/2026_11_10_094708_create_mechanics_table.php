@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::create('mechanics', function (Blueprint $table) {
             $table->id('id_mechanic');
+            $table->string('mechanic_code', 7)->unique();
             $table->string('mechanic_name')->unique();
-            $table->string('mechanic_nik', 16)->unique();
             $table->boolean('is_active')->default(true);
         });
     }

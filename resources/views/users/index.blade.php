@@ -16,17 +16,6 @@
                 </button>
             </div>
 
-            @if (session('success'))
-                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">
-                    {{ session('success') }}
-                </div>
-            @endif
-            @if (session('error'))
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">
-                    {{ session('error') }}
-                </div>
-            @endif
-
             <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
                 <div class="border-b border-gray-200 p-4">
                     <form method="GET" action="{{ route('users.index') }}" class="flex max-w-lg gap-2">

@@ -19,6 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Written by resources/js/theme.js, so it cannot be encrypted.
+        $middleware->encryptCookies(except: ['theme']);
         $middleware->trustProxies(at: env('TRUSTED_PROXIES'));
         $middleware->appendToGroup('web', SecurityHeaders::class);
         $middleware->appendToGroup('web', RequestContext::class);

@@ -10,15 +10,6 @@
                 <p class="mt-1 text-sm text-gray-500">Perbarui informasi suku cadang dan kelola unit serialnya.</p>
             </div>
 
-            @if (session('success'))
-                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}
-                </div>
-            @endif
-            @if ($errors->item->any())
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->item->first() }}
-                </div>
-            @endif
-
             <form method="POST" action="{{ route('items.update', $item->code_item) }}"
                 class="space-y-5 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                 @csrf

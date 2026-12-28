@@ -58,47 +58,13 @@
                 </form>
             </div>
 
-            @if ($errors->any())
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->first() }}</div>
-            @endif
+            <p class="mb-3 text-sm text-gray-500">Semua angka mengikuti periode terpilih. Pengajuan servis dan servis selesai juga mengikuti status approval yang dipilih. Retur hanya catatan laporan dan tidak menambah stok.</p>
 
-            <p class="mb-3 text-sm text-gray-500">Data unit berserial menunjukkan kondisi saat ini. Pergerakan, work order, dan pengajuan mengikuti periode terpilih. retur hanya catatan laporan dan tidak menambah stok.</p>
-
-            <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                <article class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-gray-500">Total item</p>
-                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($inventory->total_items) }}</p>
-                    <p class="mt-1 text-xs text-gray-500">Jenis suku cadang terdaftar</p>
-                </article>
-                <article class="rounded-xl border border-teal-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-teal-700">Unit berserial</p>
-                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($serializedUnits) }}</p>
-                    <p class="mt-1 text-xs text-gray-500">Unit dengan nomor seri yang tercatat</p>
-                </article>
-                <article class="rounded-xl border border-amber-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-amber-700">Unit serial tersedia</p>
-                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($availableUnits) }}</p>
-                    <p class="mt-1 text-xs text-gray-500">Unit serial berstatus tersedia</p>
-                </article>
-                <article class="rounded-xl border border-teal-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-blue-700">Retur tercatat</p>
-                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($returnTotal) }}</p>
-                    <p class="mt-1 text-xs text-gray-500">Catatan retur; tidak mengubah stok</p>
-                </article>
-                <article class="rounded-xl border border-orange-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-orange-700">Penggunaan WO</p>
-                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($stockOutTotal) }}</p>
-                    <p class="mt-1 text-xs text-gray-500">Suku cadang pada WO selesai</p>
-                </article>
+            <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <article class="rounded-xl border border-blue-200 bg-white p-5 shadow-sm">
                     <p class="text-sm font-medium text-blue-700">Pengajuan servis</p>
                     <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($requestCount) }}</p>
                     <p class="mt-1 text-xs text-gray-500">Sesuai periode dan status yang dipilih</p>
-                </article>
-                <article class="rounded-xl border border-emerald-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-emerald-700">WO menunggu approval</p>
-                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($pendingApprovals) }}</p>
-                    <p class="mt-1 text-xs text-gray-500">Work order berstatus submitted</p>
                 </article>
                 <article class="rounded-xl border border-violet-200 bg-white p-5 shadow-sm">
                     <p class="text-sm font-medium text-violet-700">WO disetujui</p>
@@ -110,10 +76,10 @@
                     <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($completedServices) }}</p>
                     <p class="mt-1 text-xs text-gray-500">Status dari pengajuan servis</p>
                 </article>
-                <article class="rounded-xl border border-violet-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-violet-700">Servis diproses</p>
-                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($processingServices) }}</p>
-                    <p class="mt-1 text-xs text-gray-500">Pengajuan servis berstatus proses</p>
+                <article class="rounded-xl border border-teal-200 bg-white p-5 shadow-sm">
+                    <p class="text-sm font-medium text-blue-700">Retur tercatat</p>
+                    <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($returnTotal) }}</p>
+                    <p class="mt-1 text-xs text-gray-500">Catatan retur; tidak mengubah stok</p>
                 </article>
             </div>
 

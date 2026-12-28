@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AuditLog;
+use App\Services\MasterdataCodeGenerator;
 use App\Support\ExcelSheetStyler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,10 +15,9 @@ class MasterdataImportController extends Controller
 {
     private const ENTITIES = [
         'items' => [
-            'permission' => 'items.create',
+            'permission' => 'items.import',
             'title' => 'Suku Cadang',
             'template' => [
-                'code_item' => ['Kode Suku Cadang', 'SC-MSN-0001'],
                 'nama_item' => ['Nama Suku Cadang', 'Fuel Injector'],
                 'kategori_item' => ['Kategori', 'Filter'],
                 'satuan_item' => ['Satuan', 'pcs'],
@@ -26,10 +26,9 @@ class MasterdataImportController extends Controller
                 'tahun_produksi' => ['Tahun Produksi', '2026'],
             ],
             'table' => 'items',
-            'columns' => ['code_item', 'nama_item', 'kategori_item', 'satuan_item', 'is_serialized', 'serial_number', 'tahun_produksi'],
-            'table_columns' => ['code_item', 'nama_item', 'kategori_item', 'satuan_item', 'is_serialized'],
+            'columns' => ['nama_item', 'kategori_item', 'satuan_item', 'is_serialized', 'serial_number', 'tahun_produksi'],
+            'table_columns' => ['nama_item', 'kategori_item', 'satuan_item', 'is_serialized'],
             'rules' => [
-                'code_item' => ['required', 'string', 'max:20', 'unique:items,code_item'],
                 'nama_item' => ['required', 'string', 'max:255'],
                 'kategori_item' => ['required', 'string', 'max:255'],
                 'satuan_item' => ['required', 'string', 'max:20'],
@@ -38,45 +37,36 @@ class MasterdataImportController extends Controller
                 'tahun_produksi' => ['nullable', 'integer', 'min:1900'],
             ],
             'defaults' => ['is_serialized' => false, 'serial_number' => null, 'tahun_produksi' => null],
-            'unique_in_file' => ['code_item', 'serial_number'],
+            'unique_in_file' => ['serial_number'],
         ],
         'drivers' => [
-            'permission' => 'drivers.create',
+            'permission' => 'drivers.import',
             'title' => 'Driver',
             'template' => [
                 'nama_driver' => ['Nama', 'Budi Santoso'],
-                'nik_driver' => ['NIK', '3174000000000001'],
-                'is_active' => ['Status', 'Aktif'],
             ],
             'table' => 'drivers',
-            'columns' => ['nama_driver', 'nik_driver', 'is_active'],
+            'columns' => ['nama_driver'],
             'rules' => [
                 'nama_driver' => ['required', 'string', 'max:255', 'regex:/^[\pL ]+$/u', 'unique:drivers,nama_driver'],
-                'nik_driver' => ['required', 'string', 'digits:16', 'unique:drivers,nik_driver'],
-                'is_active' => ['required', 'boolean'],
             ],
-            'unique_in_file' => ['nama_driver', 'nik_driver'],
+            'unique_in_file' => ['nama_driver'],
         ],
         'mechanics' => [
-            'permission' => 'mechanics.create',
+            'permission' => 'mechanics.import',
             'title' => 'Mekanik',
             'template' => [
                 'mechanic_name' => ['Nama', 'Eko Tri Kurniawan'],
-                'mechanic_nik' => ['NIK', '1671010405893897'],
-                'is_active' => ['Status', 'Aktif'],
             ],
             'table' => 'mechanics',
-            'columns' => ['mechanic_name', 'mechanic_nik', 'is_active'],
+            'columns' => ['mechanic_name'],
             'rules' => [
                 'mechanic_name' => ['required', 'string', 'max:255', 'regex:/^[\pL ]+$/u', 'unique:mechanics,mechanic_name'],
-                'mechanic_nik' => ['required', 'string', 'digits:16', 'unique:mechanics,mechanic_nik'],
-                'is_active' => ['required', 'boolean'],
             ],
-            'defaults' => ['is_active' => true],
-            'unique_in_file' => ['mechanic_name', 'mechanic_nik'],
+            'unique_in_file' => ['mechanic_name'],
         ],
         'vehicles' => [
-            'permission' => 'vehicles.create',
+            'permission' => 'vehicles.import',
             'title' => 'Kendaraan',
             'template' => [
                 'plat_kendaraan' => ['Plat Kendaraan', 'BE 6234 USW'],
@@ -121,7 +111,7 @@ class MasterdataImportController extends Controller
         );
     }
 
-    public function store(Request $request, string $entity): JsonResponse
+    public function store(Request $request, MasterdataCodeGenerator $codes, string $entity): JsonResponse
     {
         abort_unless(isset(self::ENTITIES[$entity]), 404);
         $config = self::ENTITIES[$entity];
@@ -180,7 +170,7 @@ class MasterdataImportController extends Controller
             }
 
             return $row;
-        }, $request->input('rows'));
+        }, array_values($request->input('rows')));
         $errors = [];
         $seen = [];
         foreach ($rows as $index => $row) {
@@ -265,31 +255,38 @@ class MasterdataImportController extends Controller
             foreach ($config['table_columns'] ?? $config['columns'] as $column) {
                 $record[$column] = $row[$column];
             }
+            if (in_array($entity, ['drivers', 'mechanics'], true)) {
+                $record['is_active'] = true;
+            }
 
             return $record;
         }, $rows);
 
         $units = $entity === 'items'
-            ? array_values(array_filter(array_map(static function (array $row): ?array {
-                if ((int) ($row['is_serialized'] ?? 0) !== 1) {
-                    return null;
-                }
-
-                return [
-                    'serial_number' => $row['serial_number'],
-                    'code_item' => $row['code_item'],
-                    'tahun_produksi' => $row['tahun_produksi'],
-                    'status' => 'available',
-                ];
-            }, $rows)))
+            ? array_filter($rows, static fn (array $row): bool => (int) ($row['is_serialized'] ?? 0) === 1)
             : [];
 
-        DB::transaction(function () use ($config, $insertRows, $units): void {
+        if (in_array($entity, ['drivers', 'mechanics'], true)) {
+            $codes->insert($entity, $insertRows);
+        } elseif ($entity === 'items') {
+            $codes->insertItems($insertRows, static function (array $itemCodes) use ($units): void {
+                $unitRows = [];
+                foreach ($units as $index => $row) {
+                    $unitRows[] = [
+                        'serial_number' => $row['serial_number'],
+                        'code_item' => $itemCodes[$index],
+                        'tahun_produksi' => $row['tahun_produksi'],
+                        'status' => 'available',
+                    ];
+                }
+
+                if ($unitRows !== []) {
+                    DB::table('item_units')->insert($unitRows);
+                }
+            });
+        } else {
             DB::table($config['table'])->insert($insertRows);
-            if ($units !== []) {
-                DB::table('item_units')->insert($units);
-            }
-        });
+        }
 
         AuditLog::record('masterdata.import', $entity, null, 'success', [
             'imported' => count($insertRows),

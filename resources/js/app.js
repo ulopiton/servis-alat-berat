@@ -1,13 +1,36 @@
 import 'flowbite';
 import * as XLSX from 'xlsx';
+import Toast from './toast';
+import './theme';
 
 // Confirmation prompts use data-confirm instead of inline onsubmit, which the CSP blocks.
 document.addEventListener('submit', (event) => {
-    const message = event.target instanceof HTMLFormElement ? event.target.dataset.confirm : undefined;
+    const form = event.target;
+    const message = form instanceof HTMLFormElement ? form.dataset.confirm : undefined;
 
-    if (message && !window.confirm(message)) {
-        event.preventDefault();
+    if (!message) {
+        return;
     }
+
+    if (form.dataset.confirmed) {
+        delete form.dataset.confirmed;
+
+        return;
+    }
+
+    event.preventDefault();
+
+    const { submitter } = event;
+    const dialog = document.getElementById('confirm-dialog');
+    dialog.querySelector('[data-confirm-message]').textContent = message;
+    dialog.returnValue = '';
+    dialog.addEventListener('close', () => {
+        if (dialog.returnValue === 'confirm') {
+            form.dataset.confirmed = 'true';
+            form.requestSubmit(submitter);
+        }
+    }, { once: true });
+    dialog.showModal();
 });
 
 // Shared cancellation dialog (components/cancel-modal.blade.php).
@@ -556,7 +579,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const extension = file.name.split('.').pop()?.toLowerCase();
             if (!['xlsx', 'xls', 'csv'].includes(extension) || file.size > 10 * 1024 * 1024) {
                 selectedFile = null;
-                status.textContent = file.size > 10 * 1024 * 1024 ? 'Ukuran file maksimal 10 MB.' : 'Format file harus .xlsx, .xls, atau .csv.';
+                status.textContent = '';
+                Toast.error(file.size > 10 * 1024 * 1024 ? 'Ukuran file maksimal 10 MB.' : 'Format file harus .xlsx, .xls, atau .csv.');
                 fileInfo.classList.add('hidden');
                 return;
             }
@@ -588,7 +612,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 updatePreview();
             } catch (error) {
                 resetPreview();
-                status.textContent = error.message || 'File tidak dapat dibaca.';
+                status.textContent = '';
+                Toast.error(error.message || 'File tidak dapat dibaca.');
             }
         };
         const resetModal = () => {
@@ -655,12 +680,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     const messages = payload.errors ? Object.values(payload.errors).flat() : [payload.message || 'Impor gagal.'];
                     throw new Error(messages.join(' '));
                 }
-                result.className = 'text-sm font-medium text-teal-800';
-                result.textContent = payload.message || `${payload.imported} data berhasil diimpor.`;
-                setTimeout(() => window.location.reload(), 900);
+                result.textContent = '';
+                Toast.success(payload.message || `${payload.imported} data berhasil diimpor.`);
+                setTimeout(() => window.location.reload(), Toast.settings().duration);
             } catch (error) {
-                result.className = 'text-sm font-medium text-red-700';
-                result.textContent = error.message || 'Impor gagal. Periksa data dan coba lagi.';
+                result.textContent = '';
+                Toast.error(error.message || 'Impor gagal. Periksa data dan coba lagi.');
                 submitButton.disabled = false;
                 submitLabel.textContent = `Import ${parsedRows.length} Data`;
             } finally {

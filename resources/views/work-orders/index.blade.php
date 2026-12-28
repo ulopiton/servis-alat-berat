@@ -58,17 +58,6 @@
                 </div>
             </div>
 
-            @if (session('success'))
-                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}
-                </div>
-            @endif
-            @if ($errors->cancel->any())
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->cancel->first() }}</div>
-            @endif
-            @if ($errors->any() && !$autoOpenModal)
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->first() }}</div>
-            @endif
-
             <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
                 <form method="GET" action="{{ route('work_orders.index') }}"
                     class="flex flex-col gap-3 border-b border-gray-100 p-5 sm:flex-row sm:items-center">
@@ -209,16 +198,6 @@
             <input type="hidden" name="resubmit" value="{{ old('resubmit', '0') }}" data-resubmit-flag>
             <input type="hidden" name="request_number"
                 value="{{ old('request_number', $editWorkOrder?->request_number ?? '') }}" data-resubmit-request disabled>
-
-            @if ($autoOpenModal)
-                <div role="alert" data-validation-errors class="rounded-lg bg-red-50 p-4 text-sm text-red-800">
-                    <ul class="list-inside list-disc">
-                        @foreach ($errors->all() as $message)
-                            <li>{{ $message }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
 
             <div data-create-fields @class(['hidden' => $editMode])>
                 <div class="grid gap-4 sm:grid-cols-2">
@@ -556,7 +535,7 @@
                         'Tidak dicatat';
                     document.getElementById('auto-complaint').value = data.complaint || '';
                 } catch (error) {
-                    if (error.name !== 'AbortError') window.alert(error.message);
+                    if (error.name !== 'AbortError') window.Toast.error(error.message);
                 }
             };
 
@@ -596,7 +575,7 @@
                         serials = (await response.json()).serials || [];
                         serialCache.set(itemCode, serials);
                     } catch (error) {
-                        window.alert(error.message);
+                        window.Toast.error(error.message);
                         return;
                     }
                 }
@@ -720,7 +699,6 @@
                 }
                 reindexItemRows();
                 fillRequestDetails();
-                document.querySelector('[data-validation-errors]')?.remove();
                 modal.showModal();
             });
 
@@ -762,7 +740,6 @@
                     fillRequestDetails();
                     title.textContent = `Edit Work Order ${button.dataset.woNumber}`;
                     submitButton.textContent = 'Ajukan ulang ke approval';
-                    document.querySelector('[data-validation-errors]')?.remove();
                     modal.showModal();
                 }));
 

@@ -15,11 +15,11 @@ class RolePermissionSeeder extends Seeder
         'service-requests' => ['view', 'create', 'update', 'cancel'],
         'approvals' => ['view', 'approve'],
         'work-orders' => ['view', 'create', 'update', 'cancel'],
-        'items' => ['view', 'create', 'update', 'delete'],
+        'items' => ['view', 'create', 'update', 'delete', 'import'],
         'stock-movements' => ['view', 'create'],
-        'vehicles' => ['view', 'create', 'update', 'delete'],
-        'mechanics' => ['view', 'create', 'update', 'delete'],
-        'drivers' => ['view', 'create', 'update', 'delete'],
+        'vehicles' => ['view', 'create', 'update', 'delete', 'import'],
+        'mechanics' => ['view', 'create', 'update', 'delete', 'import'],
+        'drivers' => ['view', 'create', 'update', 'delete', 'import'],
         'reports' => ['view', 'export'],
         'users' => ['view', 'create', 'update', 'delete'],
         'roles' => ['manage'],
@@ -27,6 +27,7 @@ class RolePermissionSeeder extends Seeder
 
     /**
      * Admin never approves, manages roles, or hard-deletes master data (deactivate instead).
+     * Master data import starts with Super Admin only, who may grant it through the permission matrix.
      */
     public const ADMIN_EXCLUDED = [
         'roles.manage',
@@ -37,6 +38,10 @@ class RolePermissionSeeder extends Seeder
         'mechanics.delete',
         'drivers.delete',
         'users.delete',
+        'items.import',
+        'vehicles.import',
+        'mechanics.import',
+        'drivers.import',
     ];
 
     /**

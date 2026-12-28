@@ -2,7 +2,6 @@
     $formIdPrefix = $formIdPrefix ?? 'mechanic';
     $useOldInput = $useOldInput ?? true;
     $mechanicName = $mechanic->mechanic_name ?? '';
-    $mechanicNik = $mechanic->mechanic_nik ?? '';
     $mechanicIsActive = (bool) ($mechanic->is_active ?? true);
 @endphp
 
@@ -21,14 +20,14 @@
 </div>
 
 <div>
-    <label for="{{ $formIdPrefix }}-mechanic_nik" class="mb-2 block text-sm font-medium text-gray-900">NIK</label>
-    <input id="{{ $formIdPrefix }}-mechanic_nik" name="mechanic_nik" type="text" maxlength="16" inputmode="numeric"
-        data-original-value="{{ $mechanicNik }}" autocomplete="off" placeholder="16 digit"
-        required pattern="[0-9]{16}" title="NIK harus terdiri dari 16 digit"
-        value="{{ $useOldInput ? old('mechanic_nik', $mechanicNik) : $mechanicNik }}"
-        class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
+    <p class="mb-2 text-sm font-medium text-gray-900">Kode mekanik</p>
+    @if ($mechanic)
+        <p class="text-sm text-gray-700">{{ $mechanic->mechanic_code }}</p>
+    @else
+        <p class="text-sm text-gray-500">Kode dibuat otomatis</p>
+    @endif
     @if ($useOldInput)
-        @error('mechanic_nik')
+        @error('mechanic_code')
             <p data-validation-error class="mt-1 text-sm text-red-600">{{ $message }}</p>
         @enderror
     @endif

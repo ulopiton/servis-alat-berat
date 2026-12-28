@@ -10,34 +10,27 @@
                     <h1 class="text-2xl font-semibold text-gray-900">Manajemen Kendaraan</h1>
                     <p class="mt-1 text-sm text-gray-500">Kelola kendaraan dan penugasan driver bila tersedia.</p>
                 </div>
-                @can('vehicles.create')
+                @canany(['vehicles.create', 'vehicles.import'])
                     <div class="flex flex-wrap gap-2">
-                        <button type="button" data-modal-open="create-vehicle-modal"
-                            class="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700 gap-2">
-                            Tambah kendaraan
-                        </button>
-                        <x-masterdata-import-modal entity="vehicles" title="Kendaraan"
-                            endpoint="{{ route('masterdata.import', 'vehicles') }}"
-                            :columns="[
-                                ['key' => 'plat_kendaraan', 'label' => 'Plat Kendaraan', 'aliases' => ['Plat', 'Nomor Polisi'], 'required' => true, 'type' => 'string', 'example' => 'BE 6234 USW'],
-                                ['key' => 'nomor_body', 'label' => 'Nomor Body', 'required' => true, 'type' => 'string', 'example' => 'BD-TYT-001'],
-                                ['key' => 'merek_kendaraan', 'label' => 'Merek Kendaraan', 'aliases' => ['Merek', 'Kendaraan'], 'required' => false, 'type' => 'string', 'example' => 'Toyota Innova Reborn'],
-                                ['key' => 'nama_driver', 'label' => 'Driver', 'aliases' => ['Nama Driver'], 'required' => false, 'type' => 'string', 'example' => '-'],
-                            ]" />
+                        @can('vehicles.create')
+                            <button type="button" data-modal-open="create-vehicle-modal"
+                                class="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700 gap-2">
+                                Tambah kendaraan
+                            </button>
+                        @endcan
+                        @can('vehicles.import')
+                            <x-masterdata-import-modal entity="vehicles" title="Kendaraan"
+                                endpoint="{{ route('masterdata.import', 'vehicles') }}"
+                                :columns="[
+                                    ['key' => 'plat_kendaraan', 'label' => 'Plat Kendaraan', 'aliases' => ['Plat', 'Nomor Polisi'], 'required' => true, 'type' => 'string', 'example' => 'BE 6234 USW'],
+                                    ['key' => 'nomor_body', 'label' => 'Nomor Body', 'required' => true, 'type' => 'string', 'example' => 'BD-TYT-001'],
+                                    ['key' => 'merek_kendaraan', 'label' => 'Merek Kendaraan', 'aliases' => ['Merek', 'Kendaraan'], 'required' => false, 'type' => 'string', 'example' => 'Toyota Innova Reborn'],
+                                    ['key' => 'nama_driver', 'label' => 'Driver', 'aliases' => ['Nama Driver'], 'required' => false, 'type' => 'string', 'example' => '-'],
+                                ]" />
+                        @endcan
                     </div>
-                @endcan
+                @endcanany
             </div>
-
-            @if (session('success'))
-                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">
-                    {{ session('success') }}
-                </div>
-            @endif
-            @if (session('error'))
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">
-                    {{ session('error') }}
-                </div>
-            @endif
 
             <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
                 <div class="border-b border-gray-200 p-4">

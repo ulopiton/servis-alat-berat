@@ -11,10 +11,6 @@
                 <span class="text-sm text-gray-600">{{ $title }}</span>
             </div>
 
-            @if ($errors->any())
-                <div role="alert" class="mb-5 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->first() }}</div>
-            @endif
-
             @include('reports._card', [
                 'reportType' => $report,
                 'filterPrefix' => $prefix,

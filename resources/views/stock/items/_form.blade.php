@@ -9,26 +9,20 @@
 @endphp
 
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-    @if ($creating)
-        <div>
-            <label for="{{ $formKey }}-code_item" class="mb-2 block text-sm font-medium text-gray-900">Kode suku
-                cadang</label>
-            <input id="{{ $formKey }}-code_item" name="code_item" type="text" maxlength="20" required
-                value="{{ $useOldInput ? old('code_item') : '' }}"
-                class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
+    <div>
+        <p class="mb-2 block text-sm font-medium text-gray-900">Kode suku cadang</p>
+        @if ($creating)
+            <p class="py-2.5 text-sm text-gray-500">Kode dibuat otomatis dari kategori</p>
             @if ($useOldInput)
                 @error('code_item', 'item')
                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                 @enderror
             @endif
-        </div>
-    @else
-        <div>
-            <label class="mb-2 block text-sm font-medium text-gray-900">Kode suku cadang</label>
+        @else
             <p class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-600">
                 {{ $item->code_item }}</p>
-        </div>
-    @endif
+        @endif
+    </div>
 
     <div>
         <label for="{{ $formKey }}-nama_item" class="mb-2 block text-sm font-medium text-gray-900">Nama suku

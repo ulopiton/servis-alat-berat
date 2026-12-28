@@ -17,7 +17,8 @@ class DatabaseSeeder extends Seeder
         $this->call(RolePermissionSeeder::class);
 
         // Demo accounts (password "password") and sample data must never reach production;
-        // the first Super Admin is created through the /setup page instead.
+        // the first Super Admin is inserted manually into the users table instead. Run
+        // RolePermissionSeeder once on installation: logging in only provisions the super_admin role.
         if (app()->environment('local', 'testing')) {
             $this->call([
                 UserSeeder::class,

@@ -19,18 +19,16 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login.store');
-    Route::get('/setup', [AuthController::class, 'showSetup'])->name('setup');
-    Route::post('/setup', [AuthController::class, 'setup'])->middleware('throttle:3,1')->name('setup.store');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
 Route::middleware(['auth', EnsureUserIsActive::class, 'throttle:mutations'])->group(function () {
     Route::get('/api/masterdata/{entity}/template', [MasterdataImportController::class, 'template'])
-        ->middleware(['throttle:exports', 'permission:vehicles.create|items.create|mechanics.create|drivers.create'])
+        ->middleware(['throttle:exports', 'permission:vehicles.import|items.import|mechanics.import|drivers.import'])
         ->name('masterdata.template');
     Route::post('/api/masterdata/{entity}/import', [MasterdataImportController::class, 'store'])
-        ->middleware(['throttle:import', 'permission:vehicles.create|items.create|mechanics.create|drivers.create'])
+        ->middleware(['throttle:import', 'permission:vehicles.import|items.import|mechanics.import|drivers.import'])
         ->name('masterdata.import');
     Route::get('/', fn () => redirect()->route('dashboard'))->name('home');
     Route::get('/dashboard', DashboardController::class)->middleware('permission:dashboard.view')->name('dashboard');

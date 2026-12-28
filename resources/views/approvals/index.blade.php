@@ -10,13 +10,6 @@
                 <p class="mt-1 text-sm text-gray-500">Periksa kendaraan, keluhan, dan suku cadang sebelum menyetujui work order.</p>
             </div>
 
-            @if (session('success'))
-                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}</div>
-            @endif
-            @if ($errors->any())
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->first() }}</div>
-            @endif
-
             <div class="space-y-4">
                 @forelse ($workOrders as $workOrder)
                     <article class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">

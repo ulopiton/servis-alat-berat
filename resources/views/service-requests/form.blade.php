@@ -13,16 +13,6 @@
                 <p class="mt-1 text-sm text-gray-500">Masukkan data kendaraan, driver, kilometer terakhir jika tersedia, dan
                     keluhan.</p>
             </div>
-            @if ($errors->any())
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">
-                    <p class="font-medium">Periksa kembali data catatan servis.</p>
-                    <ul class="mt-2 list-inside list-disc">
-                        @foreach ($errors->all() as $message)
-                            <li>{{ $message }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
             @include('service-requests._form-fields')
         </div>
     </section>

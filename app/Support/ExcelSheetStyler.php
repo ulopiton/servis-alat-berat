@@ -35,13 +35,18 @@ class ExcelSheetStyler
         $lastColumn = Coordinate::stringFromColumnIndex($columnCount);
 
         $sheet->setCellValue('A1', $title);
-        $sheet->mergeCells("A1:{$lastColumn}1");
+        // Excel treats a merge of a single cell as a corrupt file.
+        if ($columnCount > 1) {
+            $sheet->mergeCells("A1:{$lastColumn}1");
+        }
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
 
         $currentRow = 2;
         foreach ($subtitles as $subtitle) {
             $sheet->setCellValue("A{$currentRow}", $subtitle);
-            $sheet->mergeCells("A{$currentRow}:{$lastColumn}{$currentRow}");
+            if ($columnCount > 1) {
+                $sheet->mergeCells("A{$currentRow}:{$lastColumn}{$currentRow}");
+            }
             $sheet->getStyle("A{$currentRow}")->getFont()->getColor()->setRGB('6B7280');
             $currentRow++;
         }

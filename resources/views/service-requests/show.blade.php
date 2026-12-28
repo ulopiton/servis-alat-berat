@@ -14,16 +14,6 @@
                 <span
                     class="rounded-md px-2.5 py-1 text-xs font-medium {{ ['selesai' => 'bg-teal-50 text-teal-700', 'dibatalkan' => 'bg-red-50 text-red-700'][$serviceRequest->servis_status] ?? 'bg-amber-50 text-amber-700' }}">{{ ucfirst($serviceRequest->servis_status) }}</span>
             </div>
-            @if (session('success'))
-                <div role="status" class="mt-4 rounded-base bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}
-                </div>
-            @endif
-            @if ($errors->any())
-                <div role="alert" class="mt-4 rounded-base bg-red-50 p-4 text-sm text-red-800">{{ $errors->first() }}</div>
-            @endif
-            @if ($errors->cancel->any())
-                <div role="alert" class="mt-4 rounded-base bg-red-50 p-4 text-sm text-red-800">{{ $errors->cancel->first() }}</div>
-            @endif
             <section class="mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
                 <h2 class="text-base font-semibold text-gray-900">Data dari kertas mekanik</h2>
                 <dl class="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -47,17 +37,6 @@
                             {{ $serviceRequest->last_km !== null ? number_format($serviceRequest->last_km) . ' km' : 'Tidak dicatat' }}
                         </dd>
                     </div>
-                    <div>
-                        <dt class="text-xs text-gray-500">Pengajuan sebelumnya</dt>
-                        <dd class="mt-1 font-medium text-gray-900">
-                            @if ($serviceRequest->parent_request_number)
-                                <a class="text-teal-700 hover:underline"
-                                    href="{{ route('pengajuan.show', $serviceRequest->parent_request_number) }}">{{ $serviceRequest->parent_request_number }}</a>
-                            @else
-                                Tidak ada
-                            @endif
-                        </dd>
-                    </div>
                     <div class="sm:col-span-2">
                         <dt class="text-xs text-gray-500">Keluhan</dt>
                         <dd class="mt-1 whitespace-pre-line text-gray-900">{{ $serviceRequest->complaint }}</dd>
@@ -72,11 +51,6 @@
                         @if ($canEdit)
                             <a href="{{ route('pengajuan.edit', $serviceRequest->request_number) }}"
                                 class="btn-edit px-4! py-2.5! text-sm"><x-icon name="edit" class="h-4 w-4" /> Edit</a>
-                        @endif
-                        @if ($serviceRequest->servis_status === 'selesai' && auth()->user()->can('service-requests.create'))
-                            <a href="{{ route('pengajuan.create', ['parent_request_number' => $serviceRequest->request_number]) }}"
-                                class="rounded-base bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800">Buat
-                                pengajuan lanjutan</a>
                         @endif
                         @if ($canCancel)
                             <button type="button" data-cancel-open="service-request-cancel-modal"
@@ -93,9 +67,7 @@
                     <p class="mt-1 whitespace-pre-line">Alasan: {{ $serviceRequest->cancel_reason }}</p>
                 </div>
             @elseif ($serviceRequest->servis_status === 'selesai')
-                <p class="mt-4 rounded-base bg-gray-100 p-3 text-sm text-gray-600">Pengajuan selesai dikunci sebagai histori.
-                    Untuk pekerjaan lanjutan, buat pengajuan baru dari tombol di atas. Work order dari pengajuan baru akan
-                    mengikuti alur approval yang berlaku.</p>
+                <p class="mt-4 rounded-base bg-gray-100 p-3 text-sm text-gray-600">Pengajuan selesai dikunci sebagai histori.</p>
             @else
                 <p class="mt-4 text-sm text-gray-500">Catatan ini tersedia untuk dibuatkan work order; work order tetap
                     mengikuti alur approval yang berlaku.</p>

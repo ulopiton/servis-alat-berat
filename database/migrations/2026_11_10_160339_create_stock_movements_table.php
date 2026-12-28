@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('stock_movements', function (Blueprint $table) {
             $table->id('id_sm');
             $table->string('wo_number', 20)->nullable(); // Kosong untuk stok masuk (unit serial baru)
-            $table->string('code_item', 20);
+            $table->string('code_item', 11);
             $table->string('serial_number', 30)->nullable();
             // in: unit masuk, out: dipakai work order selesai, returned: retur dari work order
             $table->enum('quantity_status', ['in', 'out', 'returned'])->default('out');

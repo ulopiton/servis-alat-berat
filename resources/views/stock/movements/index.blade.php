@@ -27,11 +27,6 @@
                 </div>
             </div>
 
-            @if (session('success'))
-                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}
-                </div>
-            @endif
-
             <div class="mb-5 grid grid-cols-1 gap-4 md:grid-cols-3">
                 <article class="rounded-xl border border-teal-200 bg-white p-5 shadow-sm">
                     <h2 class="text-base font-semibold text-gray-900">Stok masuk</h2>

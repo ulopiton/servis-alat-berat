@@ -10,29 +10,24 @@
                     <h1 class="text-2xl font-semibold text-gray-900">Master Driver</h1>
                     <p class="mt-1 text-sm text-gray-500">Kelola data pengemudi kendaraan.</p>
                 </div>
-                @can('drivers.create')
+                @canany(['drivers.create', 'drivers.import'])
                     <div class="flex flex-wrap gap-2">
-                        <button type="button" data-modal-open="driver-create"
-                            class="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
-                            Tambah driver
-                        </button>
-                        <x-masterdata-import-modal entity="drivers" title="Driver"
-                            endpoint="{{ route('masterdata.import', 'drivers') }}"
-                            :columns="[
-                                ['key' => 'nama_driver', 'label' => 'Nama', 'aliases' => ['Nama driver'], 'required' => true, 'type' => 'string', 'example' => 'Budi Santoso'],
-                                ['key' => 'nik_driver', 'label' => 'NIK', 'required' => true, 'type' => 'string', 'example' => '3174000000000001'],
-                                ['key' => 'is_active', 'label' => 'Status', 'aliases' => ['Aktif'], 'required' => true, 'type' => 'boolean', 'example' => 'Aktif'],
-                            ]" />
+                        @can('drivers.create')
+                            <button type="button" data-modal-open="driver-create"
+                                class="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
+                                Tambah driver
+                            </button>
+                        @endcan
+                        @can('drivers.import')
+                            <x-masterdata-import-modal entity="drivers" title="Driver"
+                                endpoint="{{ route('masterdata.import', 'drivers') }}"
+                                :columns="[
+                                    ['key' => 'nama_driver', 'label' => 'Nama', 'aliases' => ['Nama driver'], 'required' => true, 'type' => 'string', 'example' => 'Budi Santoso'],
+                                ]" />
+                        @endcan
                     </div>
-                @endcan
+                @endcanany
             </div>
-
-            @if (session('success'))
-                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}</div>
-            @endif
-            @if (session('error'))
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ session('error') }}</div>
-            @endif
 
             <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
                 <div class="border-b border-gray-200 p-4">
@@ -40,7 +35,7 @@
                         <label for="driver-search" class="sr-only">Cari driver</label>
                         <x-icon name="search" class="w-8 h-10 stroke-1 fill-gray-500"/>
                         <input id="driver-search" name="search" value="{{ $search }}" type="search"
-                            placeholder="Cari nama atau NIK driver"
+                            placeholder="Cari nama atau kode driver"
                             class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
                         <button type="submit" class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Cari</button>
                     </form>
@@ -52,7 +47,7 @@
                             <tr>
                                 <th scope="col" class="px-6 py-3">No.</th>
                                 <th scope="col" class="px-6 py-3">Nama driver</th>
-                                <th scope="col" class="px-6 py-3">NIK</th>
+                                <th scope="col" class="px-6 py-3">Kode sopir</th>
                                 <th scope="col" class="px-6 py-3">Status</th>
                                 @if (auth()->user()->can('drivers.update') || auth()->user()->can('drivers.delete'))
                                     <th scope="col" class="px-6 py-3 text-right">Aksi</th>
@@ -64,7 +59,7 @@
                                 <tr class="border-b border-gray-100">
                                     <td class="px-6 py-4">{{ $drivers->firstItem() + $loop->index }}</td>
                                     <td class="px-6 py-4 font-medium text-gray-900">{{ $driver->nama_driver }}</td>
-                                    <td class="px-6 py-4">{{ $driver->nik_driver }}</td>
+                                    <td class="px-6 py-4">{{ $driver->kode_driver }}</td>
                                     <td class="px-6 py-4">
                                         <span class="rounded-full px-2.5 py-1 text-xs font-medium {{ $driver->is_active ? 'bg-teal-50 text-teal-700' : 'bg-gray-100 text-gray-600' }}">
                                             {{ $driver->is_active ? 'Aktif' : 'Tidak aktif' }}

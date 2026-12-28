@@ -3,7 +3,6 @@
     $useOldInput = $useOldInput ?? false;
     $showErrors = $showErrors ?? false;
     $nameValue = $useOldInput ? old('nama_driver', $driver->nama_driver ?? '') : ($driver->nama_driver ?? '');
-    $nikValue = $useOldInput ? old('nik_driver', $driver->nik_driver ?? '') : ($driver->nik_driver ?? '');
     $activeValue = $useOldInput ? old('is_active', $driver->is_active ?? true) : ($driver->is_active ?? true);
 @endphp
 
@@ -17,11 +16,14 @@
 </div>
 
 <div>
-    <label for="driver-nik-{{ $formKey }}" class="mb-2 block text-sm font-medium text-gray-900">NIK</label>
-    <input id="driver-nik-{{ $formKey }}" name="nik_driver" maxlength="16" inputmode="numeric" required pattern="[0-9]+" title="NIK hanya boleh berisi angka" value="{{ $nikValue }}"
-        class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
+    <p class="mb-2 text-sm font-medium text-gray-900">Kode sopir</p>
+    @if ($driver)
+        <p class="text-sm text-gray-700">{{ $driver->kode_driver }}</p>
+    @else
+        <p class="text-sm text-gray-500">Kode dibuat otomatis</p>
+    @endif
     @if ($showErrors)
-        @error('nik_driver', 'driver')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+        @error('kode_driver', 'driver')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
     @endif
 </div>
 

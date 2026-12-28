@@ -47,29 +47,14 @@ class ServiceRequestController extends Controller
             ->selectRaw("SUM(servis_status = 'dibatalkan') as dibatalkan")
             ->first();
 
-        $parentRequest = null;
-        $parentNumber = $request->query('parent_request_number', old('parent_request_number'));
-        if ($parentNumber) {
-            $parentRequest = $this->findRequest((string) $parentNumber);
-            abort_unless($parentRequest->servis_status === 'selesai', 409, 'Pengajuan lanjutan hanya dapat merujuk pengajuan yang sudah selesai.');
-        }
         $vehicles = $this->vehicles();
 
-        return view('service-requests.index', compact('requests', 'counts', 'search', 'status', 'vehicles', 'parentRequest'));
+        return view('service-requests.index', compact('requests', 'counts', 'search', 'status', 'vehicles'));
     }
 
-    public function create(Request $request): RedirectResponse
+    public function create(): RedirectResponse
     {
-        $parentNumber = $request->query('parent_request_number');
-        if ($parentNumber) {
-            $parentRequest = $this->findRequest((string) $parentNumber);
-            abort_unless($parentRequest->servis_status === 'selesai', 409, 'Pengajuan lanjutan hanya dapat merujuk pengajuan yang sudah selesai.');
-        }
-
-        return redirect()->route('pengajuan', array_filter([
-            'create' => 1,
-            'parent_request_number' => $parentNumber,
-        ], static fn ($value) => $value !== null));
+        return redirect()->route('pengajuan', ['create' => 1]);
     }
 
     public function vehicleDetails(int $vehicle)
@@ -101,7 +86,6 @@ class ServiceRequestController extends Controller
 
             DB::table('service_requests')->insert([
                 'request_number' => $requestNumber,
-                'parent_request_number' => $validated['parent_request_number'] ?? null,
                 'id_vehicle' => $validated['id_vehicle'],
                 'driver_name' => $this->driverForVehicle((int) $validated['id_vehicle']),
                 'complaint' => $validated['complaint'],
@@ -141,7 +125,6 @@ class ServiceRequestController extends Controller
 
         return view('service-requests.form', [
             'serviceRequest' => $serviceRequest,
-            'parentRequest' => null,
             'vehicles' => $this->vehicles($serviceRequest->request_number),
         ]);
     }
@@ -217,11 +200,6 @@ class ServiceRequestController extends Controller
         ];
         if ($creating) {
             $rules['id_vehicle'] = ['required', 'integer', Rule::exists('vehicles', 'id_vehicle')->where('is_active', true)];
-            $rules['parent_request_number'] = [
-                'nullable', 'string', 'max:20',
-                Rule::exists('service_requests', 'request_number')
-                    ->where(fn ($query) => $query->where('servis_status', 'selesai')),
-            ];
         }
 
         return $request->validate($rules);

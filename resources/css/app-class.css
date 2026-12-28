@@ -1,4 +1,5 @@
 @import "app.css";
+@import "dark.css";
 
 .btn-success {
     display: inline-flex;

@@ -1,7 +1,7 @@
 @props(['name', 'class' => 'svg'])
 
 @php
-    $strokeIcons = ['edit', 'hapus', 'search', 'disable', 'close', 'chevron-down', 'bell'];
+    $strokeIcons = ['edit', 'hapus', 'search', 'disable', 'close', 'chevron-down', 'bell', 'moon', 'sun'];
     $viewBox = ['close' => '0 0 14 14', 'mechanics' => '0 0 20 20'][$name] ?? '0 0 24 24';
 @endphp
 
@@ -41,6 +41,15 @@
 
             @case('chevron-down')
                 <path d="m19 9-7 7-7-7" />
+            @break
+
+            @case('moon')
+                <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8" />
+            @break
+
+            @case('sun')
+                <path
+                    d="M16 12a4 4 0 1 1-8 0a4 4 0 0 1 8 0M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
             @break
 
             @case('bell')

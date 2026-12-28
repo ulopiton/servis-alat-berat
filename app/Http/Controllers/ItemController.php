@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AuditLog;
+use App\Services\MasterdataCodeGenerator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -68,12 +69,11 @@ class ItemController extends Controller
         return view('stock.items.index', compact('items', 'summary', 'search', 'unitsByItem'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, MasterdataCodeGenerator $codes): RedirectResponse
     {
         abort_unless($request->user()->can('items.create'), 403);
         $serials = $this->normalizeSerialInput($request);
         $validated = $request->validateWithBag('item', [
-            'code_item' => ['required', 'string', 'max:20', 'unique:items,code_item'],
             'nama_item' => ['required', 'string', 'max:255'],
             'kategori_item' => ['required', 'string', 'max:255'],
             'satuan_item' => ['required', 'string', 'max:20'],
@@ -83,19 +83,16 @@ class ItemController extends Controller
             'serials.*.tahun_produksi' => ['required', 'integer', 'min:1900', 'max:'.(now()->year + 1)],
         ]);
 
-        DB::transaction(function () use ($validated, $request, $serials): void {
-            DB::table('items')->insert([
-                'code_item' => $validated['code_item'],
-                'nama_item' => $validated['nama_item'],
-                'kategori_item' => $validated['kategori_item'],
-                'satuan_item' => $validated['satuan_item'],
-                'is_serialized' => $request->boolean('is_serialized'),
-            ]);
-
+        $codes->insertItems([[
+            'nama_item' => $validated['nama_item'],
+            'kategori_item' => $validated['kategori_item'],
+            'satuan_item' => $validated['satuan_item'],
+            'is_serialized' => $request->boolean('is_serialized'),
+        ]], function (array $itemCodes) use ($serials): void {
             if ($serials !== []) {
-                $this->receiveSerials($validated['code_item'], $serials);
+                $this->receiveSerials($itemCodes[0], $serials);
             }
-        });
+        }, 'item');
 
         session()->forget('_old_input');
 

@@ -4,7 +4,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     /**
      * Run the migrations.
      */
@@ -13,7 +14,7 @@ return new class extends Migration {
         Schema::create('work_order_items', function (Blueprint $table) {
             $table->id('id_wo_item');
             $table->string('wo_number', 20);
-            $table->string('code_item', 20);
+            $table->string('code_item', 11);
             $table->string('serial_number', 30)->nullable();
             $table->integer('quantity');
 

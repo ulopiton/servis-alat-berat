@@ -10,33 +10,24 @@
                     <h1 class="text-2xl font-semibold text-gray-900">Manajemen Mekanik</h1>
                     <p class="mt-1 text-sm text-gray-500">Kelola data mekanik.</p>
                 </div>
-                @can('mechanics.create')
+                @canany(['mechanics.create', 'mechanics.import'])
                     <div class="flex flex-wrap gap-2">
-                        <button type="button" data-modal-open="create-mechanic-modal"
-                            class="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
-                            Tambah mekanik
-                        </button>
-                        <x-masterdata-import-modal entity="mechanics" title="Mekanik"
-                            endpoint="{{ route('masterdata.import', 'mechanics') }}"
-                            :columns="[
-                                ['key' => 'mechanic_name', 'label' => 'Nama', 'aliases' => ['Nama Mekanik'], 'required' => true, 'type' => 'string', 'example' => 'Eko Tri Kurniawan'],
-                                ['key' => 'mechanic_nik', 'label' => 'NIK', 'required' => true, 'type' => 'string', 'example' => '1671010405893897'],
-                                ['key' => 'is_active', 'label' => 'Status', 'aliases' => ['Aktif'], 'required' => false, 'type' => 'boolean', 'example' => 'Aktif'],
-                            ]" />
+                        @can('mechanics.create')
+                            <button type="button" data-modal-open="create-mechanic-modal"
+                                class="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
+                                Tambah mekanik
+                            </button>
+                        @endcan
+                        @can('mechanics.import')
+                            <x-masterdata-import-modal entity="mechanics" title="Mekanik"
+                                endpoint="{{ route('masterdata.import', 'mechanics') }}"
+                                :columns="[
+                                    ['key' => 'mechanic_name', 'label' => 'Nama', 'aliases' => ['Nama Mekanik'], 'required' => true, 'type' => 'string', 'example' => 'Eko Tri Kurniawan'],
+                                ]" />
+                        @endcan
                     </div>
-                @endcan
+                @endcanany
             </div>
-
-            @if (session('success'))
-                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">
-                    {{ session('success') }}
-                </div>
-            @endif
-            @if (session('error'))
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">
-                    {{ session('error') }}
-                </div>
-            @endif
 
             <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
                 <div class="border-b border-gray-200 p-4">
@@ -44,7 +35,7 @@
                         <label for="search" class="sr-only">Cari mekanik</label>
                         <x-icon name="search" class="w-8 h-10 stroke-1 fill-gray-500"/>
                         <input id="search" name="search" type="search" value="{{ $search }}"
-                            placeholder="Cari nama atau NIK mekanik"
+                            placeholder="Cari nama atau kode mekanik"
                             class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
                         <button type="submit"
                             class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
@@ -59,7 +50,7 @@
                             <tr>
                                 <th scope="col" class="px-6 py-3">No.</th>
                                 <th scope="col" class="px-6 py-3">Nama mekanik</th>
-                                <th scope="col" class="px-6 py-3">NIK</th>
+                                <th scope="col" class="px-6 py-3">Kode mekanik</th>
                                 <th scope="col" class="px-6 py-3">Status</th>
                                 @if (auth()->user()->can('mechanics.update') || auth()->user()->can('mechanics.delete'))
                                     <th scope="col" class="px-6 py-3 text-right">Aksi</th>
@@ -71,7 +62,7 @@
                                 <tr class="border-b border-gray-100">
                                     <td class="px-6 py-4">{{ $mechanics->firstItem() + $loop->index }}</td>
                                     <td class="px-6 py-4 font-medium text-gray-900">{{ $mechanic->mechanic_name }}</td>
-                                    <td class="px-6 py-4">{{ $mechanic->mechanic_nik ?: '-' }}</td>
+                                    <td class="px-6 py-4">{{ $mechanic->mechanic_code }}</td>
                                     <td class="px-6 py-4">
                                         <span class="rounded-full px-2.5 py-1 text-xs font-medium {{ $mechanic->is_active ? 'bg-teal-50 text-teal-700' : 'bg-gray-100 text-gray-600' }}">
                                             {{ $mechanic->is_active ? 'Aktif' : 'Nonaktif' }}
@@ -159,6 +150,7 @@
                     'formIdPrefix' => 'create-mechanic',
                     'modalId' => 'create-mechanic-modal',
                     'useOldInput' => $isCreateError,
+                    'mechanic' => null,
                 ])
             </form>
         </dialog>

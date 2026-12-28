@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AuditLog;
+use App\Services\MasterdataCodeGenerator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,11 +26,11 @@ class MechanicController extends Controller
         $search = trim((string) $request->query('search', ''));
 
         $mechanics = DB::table('mechanics')
-            ->select('id_mechanic', 'mechanic_name', 'mechanic_nik', 'is_active')
+            ->select('id_mechanic', 'mechanic_name', 'mechanic_code', 'is_active')
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query->where('mechanic_name', 'like', "%{$search}%")
-                        ->orWhere('mechanic_nik', 'like', "%{$search}%");
+                        ->orWhere('mechanic_code', 'like', "%{$search}%");
                 });
             })
             ->orderBy('mechanic_name')
@@ -47,24 +48,18 @@ class MechanicController extends Controller
         return $this->index($request);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, MasterdataCodeGenerator $codes): RedirectResponse
     {
         abort_unless($request->user()->can('mechanics.create'), 403);
         $validated = $request->validate([
             'mechanic_name' => ['required', 'string', 'max:255', 'regex:/^[\pL ]+$/u', 'unique:mechanics,mechanic_name'],
-            'mechanic_nik' => ['required', 'string', 'digits:16', 'unique:mechanics,mechanic_nik'],
             'is_active' => ['nullable', 'boolean'],
         ], [
             'mechanic_name.regex' => 'Nama hanya boleh berisi huruf dan spasi.',
-            'mechanic_nik.digits' => 'NIK hanya boleh berisi 16 digit angka.',
         ]);
         $validated['is_active'] = $request->boolean('is_active');
 
-        DB::transaction(function () use ($validated): void {
-            DB::table('mechanics')->insert([
-                ...$validated,
-            ]);
-        });
+        $codes->insert('mechanics', [$validated]);
 
         return redirect()->route('mechanics.index')->with('success', 'Mekanik berhasil ditambahkan.');
     }
@@ -80,16 +75,9 @@ class MechanicController extends Controller
                 'regex:/^[\pL ]+$/u',
                 Rule::unique('mechanics', 'mechanic_name')->ignore($mechanic, 'id_mechanic'),
             ],
-            'mechanic_nik' => [
-                'required',
-                'string',
-                'digits:16',
-                Rule::unique('mechanics', 'mechanic_nik')->ignore($mechanic, 'id_mechanic'),
-            ],
             'is_active' => ['nullable', 'boolean'],
         ], [
             'mechanic_name.regex' => 'Nama hanya boleh berisi huruf dan spasi.',
-            'mechanic_nik.digits' => 'NIK hanya boleh berisi 16 digit angka.',
         ]);
 
         DB::transaction(function () use ($mechanic, $validated): void {

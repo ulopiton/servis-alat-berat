@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" @class(['dark' => request()->cookie('theme') === 'dark'])>
 
 <head>
     <meta charset="UTF-8">
@@ -24,6 +24,9 @@
         </footer>
         @stack('scripts')
     </div>
+
+    <x-toast-notifications />
+    <x-confirm-dialog />
 
 </body>
 

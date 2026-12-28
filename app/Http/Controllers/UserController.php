@@ -279,7 +279,7 @@ class UserController extends Controller
         };
     }
 
-    public function permissions(): View
+    public function permissions(Request $request): View
     {
         $roles = Role::query()
             ->whereIn('name', ['admin', 'accounting', 'super_admin'])
@@ -287,27 +287,31 @@ class UserController extends Controller
             ->with('permissions')
             ->orderBy('name')
             ->get();
+        $selectedRole = $request->query('role');
+        $role = $roles->firstWhere('name', $selectedRole);
+        abort_if($selectedRole !== null && $role === null, 404);
         $permissions = Permission::query()->orderBy('name')->get()->groupBy(fn (Permission $permission) => explode('.', $permission->name, 2)[0]);
 
-        return view('users.permissions', compact('roles', 'permissions'));
+        return view('users.permissions', compact('roles', 'role', 'permissions'));
     }
 
     public function updatePermissions(Request $request, string $role): RedirectResponse
     {
         abort_unless(auth()->user()->can('roles.manage'), 403);
         abort_unless(in_array($role, ['admin', 'accounting', 'super_admin'], true), 404);
+        abort_if($role === 'super_admin', 403, 'Super Admin selalu memiliki akses penuh.');
         $roleModel = Role::query()->where('name', $role)->where('guard_name', 'web')->firstOrFail();
         $validated = $request->validate([
             'permissions' => ['nullable', 'array'],
             'permissions.*' => ['string', Rule::exists('permissions', 'name')->where('guard_name', 'web')],
         ]);
-        $permissions = $validated['permissions'] ?? [];
-        if ($role !== 'super_admin') {
-            $permissions = array_values(array_filter($permissions, static fn (string $permission): bool => $permission !== 'roles.manage'));
-        }
+        $permissions = array_values(array_filter(
+            $validated['permissions'] ?? [],
+            static fn (string $permission): bool => $permission !== 'roles.manage',
+        ));
         $roleModel->syncPermissions($permissions);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        return redirect()->route('permissions.index')->with('success', "Permission role {$roleModel->name} berhasil diperbarui.");
+        return redirect()->route('permissions.index', ['role' => $role])->with('success', "Permission role {$roleModel->name} berhasil diperbarui.");
     }
 }

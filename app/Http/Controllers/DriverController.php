@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AuditLog;
+use App\Services\MasterdataCodeGenerator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,10 +17,10 @@ class DriverController extends Controller
         abort_unless($request->user()->can('drivers.view'), 403);
         $search = trim((string) $request->query('search', ''));
         $drivers = DB::table('drivers')
-            ->select('id_driver', 'nama_driver', 'nik_driver', 'is_active')
+            ->select('id_driver', 'nama_driver', 'kode_driver', 'is_active')
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search): void {
                 $query->where('nama_driver', 'like', "%{$search}%")
-                    ->orWhere('nik_driver', 'like', "%{$search}%");
+                    ->orWhere('kode_driver', 'like', "%{$search}%");
             }))
             ->orderBy('nama_driver')
             ->paginate(10)
@@ -28,22 +29,20 @@ class DriverController extends Controller
         return view('drivers.index', compact('drivers', 'search'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, MasterdataCodeGenerator $codes): RedirectResponse
     {
         abort_unless($request->user()->can('drivers.create'), 403);
         $validated = $request->validateWithBag('driver', [
             'nama_driver' => ['required', 'string', 'max:255', 'regex:/^[\pL ]+$/u', 'unique:drivers,nama_driver'],
-            'nik_driver' => ['required', 'string', 'max:16', 'regex:/^[0-9]+$/', 'unique:drivers,nik_driver'],
             'is_active' => ['nullable', 'boolean'],
         ], [
             'nama_driver.regex' => 'Nama hanya boleh berisi huruf dan spasi.',
-            'nik_driver.regex' => 'NIK hanya boleh berisi angka.',
         ]);
 
-        DB::table('drivers')->insert([
+        $codes->insert('drivers', [[
             ...$validated,
             'is_active' => $request->boolean('is_active'),
-        ]);
+        ]], 'driver');
 
         return redirect()->route('drivers.index')->with('success', 'Driver berhasil ditambahkan.');
     }
@@ -53,11 +52,9 @@ class DriverController extends Controller
         abort_unless($request->user()->can('drivers.update'), 403);
         $validated = $request->validateWithBag('driver', [
             'nama_driver' => ['required', 'string', 'max:255', 'regex:/^[\pL ]+$/u', Rule::unique('drivers', 'nama_driver')->ignore($driver, 'id_driver')],
-            'nik_driver' => ['required', 'string', 'max:16', 'regex:/^[0-9]+$/', Rule::unique('drivers', 'nik_driver')->ignore($driver, 'id_driver')],
             'is_active' => ['nullable', 'boolean'],
         ], [
             'nama_driver.regex' => 'Nama hanya boleh berisi huruf dan spasi.',
-            'nik_driver.regex' => 'NIK hanya boleh berisi angka.',
         ]);
 
         $updated = DB::table('drivers')->where('id_driver', $driver)->update([

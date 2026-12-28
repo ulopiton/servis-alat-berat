@@ -10,13 +10,6 @@
                 <p class="mt-1 text-sm text-gray-500">Catat pengembalian dari work order yang sudah selesai. Jumlah retur tidak boleh melebihi yang dipakai. Unit berserial yang diretur kembali tersedia di stok; item tanpa nomor seri hanya dicatat untuk laporan.</p>
             </div>
 
-            @if (session('success'))
-                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}</div>
-            @endif
-            @if ($errors->return->any())
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->return->first() }}</div>
-            @endif
-
             <section class="mb-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
                 <h2 class="mb-4 text-base font-semibold text-gray-900">Catat retur</h2>
                 @if (auth()->user()->can('stock-movements.create'))

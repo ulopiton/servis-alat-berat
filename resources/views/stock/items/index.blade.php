@@ -14,36 +14,27 @@
                     <h1 class="text-2xl font-semibold text-gray-900">Suku cadang kendaraan</h1>
                     <p class="mt-1 text-sm text-gray-500">Kelola data suku cadang dan unit nomor serinya.</p>
                 </div>
-                @can('items.create')
+                @canany(['items.create', 'items.import'])
                     <div class="flex flex-wrap gap-2">
-                        <button type="button" data-modal-open="item-create-modal" data-modal-reset-form="item-create-modal"
-                            class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">Tambah suku cadang</button>
-                        <x-masterdata-import-modal entity="items" title="Suku Cadang"
-                            endpoint="{{ route('masterdata.import', 'items') }}"
-                            :columns="[
-                                ['key' => 'code_item', 'label' => 'Kode Suku Cadang', 'required' => true, 'type' => 'string', 'example' => 'SC-MSN-0001'],
-                                ['key' => 'nama_item', 'label' => 'Nama Suku Cadang', 'required' => true, 'type' => 'string', 'example' => 'Fuel Injector'],
-                                ['key' => 'kategori_item', 'label' => 'Kategori', 'required' => true, 'type' => 'string', 'example' => 'Filter'],
-                                ['key' => 'satuan_item', 'label' => 'Satuan', 'required' => true, 'type' => 'string', 'example' => 'pcs'],
-                                ['key' => 'is_serialized', 'label' => 'Memiliki Nomor Seri', 'required' => false, 'type' => 'boolean', 'example' => 'TRUE / FALSE'],
-                                ['key' => 'serial_number', 'label' => 'Nomor Seri', 'required' => false, 'requiredWhen' => ['key' => 'is_serialized', 'value' => true], 'emptyValues' => ['-'], 'type' => 'string', 'example' => 'SN-MSN-2026-503798'],
-                                ['key' => 'tahun_produksi', 'label' => 'Tahun Produksi', 'required' => false, 'requiredWhen' => ['key' => 'is_serialized', 'value' => true], 'emptyValues' => ['-'], 'type' => 'number', 'example' => '2026'],
-                            ]" />
+                        @can('items.create')
+                            <button type="button" data-modal-open="item-create-modal" data-modal-reset-form="item-create-modal"
+                                class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">Tambah suku cadang</button>
+                        @endcan
+                        @can('items.import')
+                            <x-masterdata-import-modal entity="items" title="Suku Cadang"
+                                endpoint="{{ route('masterdata.import', 'items') }}"
+                                :columns="[
+                                    ['key' => 'nama_item', 'label' => 'Nama Suku Cadang', 'required' => true, 'type' => 'string', 'example' => 'Fuel Injector'],
+                                    ['key' => 'kategori_item', 'label' => 'Kategori', 'required' => true, 'type' => 'string', 'example' => 'Filter'],
+                                    ['key' => 'satuan_item', 'label' => 'Satuan', 'required' => true, 'type' => 'string', 'example' => 'pcs'],
+                                    ['key' => 'is_serialized', 'label' => 'Memiliki Nomor Seri', 'required' => false, 'type' => 'boolean', 'example' => 'TRUE / FALSE'],
+                                    ['key' => 'serial_number', 'label' => 'Nomor Seri', 'required' => false, 'requiredWhen' => ['key' => 'is_serialized', 'value' => true], 'emptyValues' => ['-'], 'type' => 'string', 'example' => 'SN-MSN-2026-503798'],
+                                    ['key' => 'tahun_produksi', 'label' => 'Tahun Produksi', 'required' => false, 'requiredWhen' => ['key' => 'is_serialized', 'value' => true], 'emptyValues' => ['-'], 'type' => 'number', 'example' => '2026'],
+                                ]" />
+                        @endcan
                     </div>
-                @endcan
+                @endcanany
             </div>
-
-            @if (session('success'))
-                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}
-                </div>
-            @endif
-            @if (session('error'))
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ session('error') }}</div>
-            @endif
-            @if ($errors->item->any())
-                <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ $errors->item->first() }}
-                </div>
-            @endif
 
             <div class="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <article class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">

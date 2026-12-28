@@ -21,7 +21,6 @@
                             <li>Simpan. Nomor pengajuan dibuat otomatis dan catatan siap diproses menjadi work order.</li>
                             <li>Gunakan kartu status (Semua, Dalam proses, Selesai, Dibatalkan) dan kolom pencarian untuk memfilter data.</li>
                             <li>Klik <strong>Lihat detail</strong> untuk melihat riwayat pengajuan.</li>
-                            <li>Tombol <strong>Buat pengajuan lanjutan</strong> hanya muncul pada pengajuan berstatus Selesai.</li>
                         </ol>
                     </x-guide-modal>
                     @if (auth()->user()->can('service-requests.create'))
@@ -32,10 +31,6 @@
                     @endif
                 </div>
             </div>
-            @if (session('success'))
-                <div role="status" class="mb-4 rounded-lg bg-teal-50 p-4 text-sm text-teal-800">{{ session('success') }}
-                </div>
-            @endif
             <div class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-4">
                 @foreach ([['', 'Semua catatan', $counts->total], ['proses', 'Dalam proses', $counts->proses], ['selesai', 'Selesai', $counts->selesai], ['dibatalkan', 'Dibatalkan', $counts->dibatalkan]] as [$key, $label, $count])
                     <a href="{{ route('pengajuan', $key ? ['status' => $key] : []) }}"
@@ -98,12 +93,6 @@
                                                 class="inline-flex items-center gap-1 rounded-lg bg-gray-700 px-3 py-2 text-xs font-semibold text-white hover:bg-gray-800">
                                                 <x-icon name="search" class="h-4 w-4 fill-white" /> Lihat detail
                                             </a>
-                                            @if ($serviceRequest->servis_status === 'selesai' && auth()->user()->can('service-requests.create'))
-                                                <a href="{{ route('pengajuan.create', ['parent_request_number' => $serviceRequest->request_number]) }}"
-                                                    class="inline-flex rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800">
-                                                    Buat pengajuan lanjutan
-                                                </a>
-                                            @endif
                                         </div>
                                     </td>
                                 </tr>
