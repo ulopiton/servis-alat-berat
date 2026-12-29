@@ -17,13 +17,6 @@ class ReportController extends Controller
 {
     private const REPORTS = ['stock-movements', 'service-requests', 'work-orders'];
 
-    public function index(): View
-    {
-        abort_unless(auth()->user()->can('reports.view'), 403);
-
-        return view('reports.index');
-    }
-
     public function show(Request $request, string $report): View
     {
         abort_unless($request->user()->can('reports.view'), 403);

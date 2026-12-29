@@ -60,14 +60,13 @@
             ['Master Data', null],
             [$pageTitle ?: 'Suku Cadang', null],
         ],
-        request()->routeIs('reports.index') => [['Report', null]],
         request()->routeIs('reports.detail') => [
-            ['Report', route('reports.index')],
+            ['Report', null],
             [$reportTitle, route('reports.show', $reportName)],
             [$pageTitle ?: 'Detail Laporan', null],
         ],
         request()->routeIs('reports.show') => [
-            ['Report', route('reports.index')],
+            ['Report', null],
             [$pageTitle ?: $reportTitle, null],
         ],
         request()->routeIs('history') => [['Riwayat Servis', null]],
@@ -127,7 +126,7 @@
                             <button type="button" id="notification-button" data-dropdown-toggle="notif-dropdown"
                                 data-dropdown-placement="bottom-end" aria-haspopup="true"
                                 aria-label="Notifikasi approval"
-                                class="relative flex h-9 w-9 items-center justify-center rounded-full text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200">
+                                class="relative flex h-9 w-9 items-center justify-center rounded-full border border-teal-300 text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200">
                                 <x-icon name="bell" class="h-5 w-5" />
                                 <x-notification-badge :count="$pendingApprovalCount" class="absolute -right-1 -top-1" />
                             </button>
@@ -146,7 +145,7 @@
                     @endcan
                     <button type="button" data-theme-toggle aria-label="Mode gelap" title="Mode gelap"
                         aria-pressed="{{ request()->cookie('theme') === 'dark' ? 'true' : 'false' }}"
-                        class="flex h-9 w-9 items-center justify-center rounded-full text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200">
+                        class="flex h-9 w-9 items-center justify-center rounded-full border border-teal-300 text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200">
                         <x-icon name="moon" class="h-5 w-5 dark:hidden" />
                         <x-icon name="sun" class="hidden h-5 w-5 dark:block" />
                     </button>
@@ -154,7 +153,7 @@
                         data-dropdown-placement="bottom-end" aria-haspopup="true" aria-label="Menu pengguna"
                         class="flex items-center rounded-full focus:outline-none focus:ring-2 focus:ring-gray-200">
                         <span
-                            class="flex h-9 w-9 items-center justify-center rounded-full bg-teal-700 text-sm font-semibold text-white">{{ $userInitials }}</span>
+                            class="flex h-9 w-9 items-center justify-center rounded-full border border-teal-300 bg-teal-700 text-sm font-semibold text-white">{{ $userInitials }}</span>
                     </button>
                     <div id="user-dropdown"
                         class="z-50 hidden w-56 divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white shadow-lg">

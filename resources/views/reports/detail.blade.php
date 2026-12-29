@@ -6,8 +6,6 @@
     <section class="flex-1 bg-gray-100 p-4 sm:p-5">
         <div class="mx-auto max-w-screen-2xl px-4 lg:px-12">
             <div class="mb-5">
-                <a href="{{ route('reports.index') }}" class="text-sm font-medium text-teal-700 hover:underline">Report</a>
-                <span class="mx-2 text-gray-400">/</span>
                 <a href="{{ route('reports.show', $report) }}"
                     class="text-sm font-medium text-teal-700 hover:underline">Kembali ke laporan</a>
                 <span class="mx-2 text-gray-400">/</span>

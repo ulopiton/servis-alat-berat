@@ -4,9 +4,23 @@ import { bunny } from 'laravel-vite-plugin/fonts';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
+    server: {
+        host: '127.0.0.1',
+        port: 5173,
+        strictPort: true,
+        watch: {
+            ignored: ['**/storage/framework/views/**'],
+        },
+        warmup: {
+            clientFiles: [
+                './resources/js/app.js',
+                './resources/css/app.css',
+            ],
+        },
+    },
     plugins: [
         laravel({
-            input: ['resources/css/app-class.css', 'resources/js/app.js'],
+            input: ['resources/css/app.css', 'resources/js/app.js'],
             refresh: true,
             fonts: [
                 bunny('Instrument Sans', {
@@ -16,9 +30,4 @@ export default defineConfig({
         }),
         tailwindcss(),
     ],
-    server: {
-        watch: {
-            ignored: ['**/storage/framework/views/**'],
-        },
-    },
 });

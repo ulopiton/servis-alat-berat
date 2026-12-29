@@ -40,7 +40,6 @@ Route::middleware(['auth', EnsureUserIsActive::class, 'throttle:mutations'])->gr
         ->middleware('permission:stock-movements.view')->name('stock-returns.work-order-items');
     Route::post('/stock/returns', [StockMovementController::class, 'storeReturn'])->middleware('permission:stock-movements.create')->name('stock-returns.store');
 
-    Route::get('/reports', [ReportController::class, 'index'])->middleware('permission:reports.view')->name('reports.index');
     Route::get('/reports/{report}/export/{format}', [ReportController::class, 'export'])
         ->where('report', 'stock-movements|service-requests|work-orders')->where('format', 'csv|pdf|xlsx')
         ->middleware(['throttle:exports', 'permission:reports.export'])->name('reports.export');
