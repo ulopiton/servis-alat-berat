@@ -61,23 +61,35 @@
             <p class="mb-3 text-sm text-gray-500">Semua angka mengikuti periode terpilih. Pengajuan servis dan servis selesai juga mengikuti status approval yang dipilih. Retur hanya catatan laporan dan tidak menambah stok.</p>
 
             <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <article class="rounded-xl border border-blue-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-blue-700">Pengajuan servis</p>
+                <article class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+                    <div class="flex items-start justify-between gap-3">
+                        <p class="text-sm font-medium text-gray-600">Pengajuan Servis</p>
+                        <x-icon name="service-request" class="h-6 w-6 shrink-0 text-gray-400" />
+                    </div>
                     <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($requestCount) }}</p>
                     <p class="mt-1 text-xs text-gray-500">Sesuai periode dan status yang dipilih</p>
                 </article>
-                <article class="rounded-xl border border-violet-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-violet-700">WO disetujui</p>
+                <article class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+                    <div class="flex items-start justify-between gap-3">
+                        <p class="text-sm font-medium text-gray-600">Work Order Disetujui</p>
+                        <x-icon name="work-order" class="h-6 w-6 shrink-0 text-gray-400" />
+                    </div>
                     <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($approvedWorkOrders) }}</p>
                     <p class="mt-1 text-xs text-gray-500">Work order berstatus approved</p>
                 </article>
-                <article class="rounded-xl border border-sky-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-sky-700">Servis selesai</p>
+                <article class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+                    <div class="flex items-start justify-between gap-3">
+                        <p class="text-sm font-medium text-gray-600">Servis Selesai</p>
+                        <x-icon name="approval" class="h-6 w-6 shrink-0 text-gray-400" />
+                    </div>
                     <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($completedServices) }}</p>
                     <p class="mt-1 text-xs text-gray-500">Status dari pengajuan servis</p>
                 </article>
-                <article class="rounded-xl border border-teal-200 bg-white p-5 shadow-sm">
-                    <p class="text-sm font-medium text-blue-700">Retur tercatat</p>
+                <article class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+                    <div class="flex items-start justify-between gap-3">
+                        <p class="text-sm font-medium text-gray-600">Retur Tercatat</p>
+                        <x-icon name="stock-return" class="h-6 w-6 shrink-0 text-gray-400" />
+                    </div>
                     <p class="mt-2 text-3xl font-semibold text-gray-900">{{ number_format($returnTotal) }}</p>
                     <p class="mt-1 text-xs text-gray-500">Catatan retur; tidak mengubah stok</p>
                 </article>
