@@ -14,7 +14,7 @@
                     <div class="flex flex-wrap gap-2">
                         @can('drivers.create')
                             <button type="button" data-modal-open="driver-create"
-                                class="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
+                                class="btn btn-success">
                                 Tambah driver
                             </button>
                         @endcan
@@ -36,8 +36,8 @@
                         <x-icon name="search" class="w-8 h-10 stroke-1 fill-gray-500"/>
                         <input id="driver-search" name="search" value="{{ $search }}" type="search"
                             placeholder="Cari nama atau kode driver"
-                            class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
-                        <button type="submit" class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Cari</button>
+                            class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
+                        <button type="submit" class="btn btn-netral">Cari</button>
                     </form>
                 </div>
 
@@ -69,7 +69,7 @@
                                         <td class="px-6 py-4">
                                             <div class="flex justify-end gap-3">
                                                 @can('drivers.update')
-                                                    <button type="button" data-modal-open="driver-edit-{{ $driver->id_driver }}" class="btn-edit">
+                                                    <button type="button" data-modal-open="driver-edit-{{ $driver->id_driver }}" class="btn btn-sm btn-edit">
                                                         <x-icon name="edit" class="h-4 w-4" /> Edit
                                                     </button>
                                                 @endcan
@@ -78,7 +78,7 @@
                                                         data-confirm="{{ $driver->is_active ? 'Nonaktifkan driver ini?' : 'Aktifkan driver ini?' }}">
                                                         @csrf
                                                         @method('PATCH')
-                                                        <button type="submit" class="btn-edit">
+                                                        <button type="submit" class="btn btn-sm {{ $driver->is_active ? 'btn-edit' : 'btn-success' }}">
                                                             @if ($driver->is_active)<x-icon name="disable" class="h-4 w-4" />@endif
                                                             {{ $driver->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
                                                         </button>
@@ -89,7 +89,7 @@
                                                         data-confirm="Hapus driver ini?">
                                                         @csrf
                                                         @method('DELETE')
-                                                        <button type="submit" class="btn-hapus"><x-icon name="hapus" class="h-4 w-4" /> Hapus</button>
+                                                        <button type="submit" class="btn btn-sm btn-hapus"><x-icon name="hapus" class="h-4 w-4" /> Hapus</button>
                                                     </form>
                                                 @endcan
                                             </div>
@@ -131,8 +131,8 @@
                     <input type="hidden" name="editing_driver_id" value="">
                     @include('drivers._form', ['driver' => null, 'formKey' => 'create', 'useOldInput' => $createHasErrors, 'showErrors' => $createHasErrors])
                     <div class="flex justify-end gap-3">
-                        <button type="button" data-modal-close="driver-create" class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm text-gray-700">Batal</button>
-                        <button type="submit" class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">Simpan driver</button>
+                        <button type="button" data-modal-close="driver-create" class="btn btn-netral">Batal</button>
+                        <button type="submit" class="btn btn-success">Simpan driver</button>
                     </div>
                 </form>
             </dialog>
@@ -160,8 +160,8 @@
                         <input type="hidden" name="editing_driver_id" value="{{ $driver->id_driver }}">
                         @include('drivers._form', ['driver' => $driver, 'formKey' => (string) $driver->id_driver, 'useOldInput' => $isEditError, 'showErrors' => $isEditError])
                         <div class="flex justify-end gap-3">
-                            <button type="button" data-modal-close="{{ $editModalId }}" class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm text-gray-700">Batal</button>
-                            <button type="submit" class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">Simpan perubahan</button>
+                            <button type="button" data-modal-close="{{ $editModalId }}" class="btn btn-netral">Batal</button>
+                            <button type="submit" class="btn btn-success">Simpan perubahan</button>
                         </div>
                     </form>
                 </dialog>

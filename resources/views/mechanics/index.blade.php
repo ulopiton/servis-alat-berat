@@ -14,7 +14,7 @@
                     <div class="flex flex-wrap gap-2">
                         @can('mechanics.create')
                             <button type="button" data-modal-open="create-mechanic-modal"
-                                class="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
+                                class="btn btn-success">
                                 Tambah mekanik
                             </button>
                         @endcan
@@ -36,9 +36,9 @@
                         <x-icon name="search" class="w-8 h-10 stroke-1 fill-gray-500"/>
                         <input id="search" name="search" type="search" value="{{ $search }}"
                             placeholder="Cari nama atau kode mekanik"
-                            class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
+                            class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
                         <button type="submit"
-                            class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                            class="btn btn-netral">
                             Cari
                         </button>
                     </form>
@@ -74,7 +74,7 @@
                                                 @can('mechanics.update')
                                                     <button type="button"
                                                         data-modal-open="edit-mechanic-modal-{{ $mechanic->id_mechanic }}"
-                                                        class="btn-edit">
+                                                        class="btn btn-sm btn-edit">
                                                         <x-icon name="edit" class="w-4 h-4" />
                                                         Edit
                                                     </button>
@@ -84,7 +84,7 @@
                                                         data-confirm="{{ $mechanic->is_active ? 'Nonaktifkan mekanik ini?' : 'Aktifkan mekanik ini?' }}">
                                                         @csrf
                                                         @method('PATCH')
-                                                        <button type="submit" class="btn-edit">
+                                                        <button type="submit" class="btn btn-sm {{ $mechanic->is_active ? 'btn-edit' : 'btn-success' }}">
                                                             @if ($mechanic->is_active)<x-icon name="disable" class="h-4 w-4" />@endif
                                                             {{ $mechanic->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
                                                         </button>
@@ -96,7 +96,7 @@
                                                         data-confirm="Hapus mekanik ini?">
                                                         @csrf
                                                         @method('DELETE')
-                                                        <button type="submit" class="btn-hapus">
+                                                        <button type="submit" class="btn btn-sm btn-hapus">
                                                             <x-icon name="hapus" class="w-4 h-4" />
                                                             Hapus
                                                         </button>

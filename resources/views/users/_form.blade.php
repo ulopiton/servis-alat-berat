@@ -24,7 +24,7 @@
             placeholder="{{ isset($user) ? 'Kosongkan jika tidak diubah' : 'Masukkan password' }}" @required(!isset($user))
             class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 pr-24 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
         <button type="button" data-toggle-password="{{ $formIdPrefix }}-password"
-            class="absolute inset-y-0 right-0 px-3 text-sm font-medium text-teal-700 hover:text-teal-800">
+            class="link-success absolute inset-y-0 right-0 px-3 text-sm font-medium">
             Tampilkan
         </button>
     </div>
@@ -60,16 +60,16 @@
 <div class="flex flex-col-reverse gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end">
     @if ($inModal ?? false)
         <button type="button" data-modal-close="{{ $modalId }}" data-modal-cancel
-            class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            class="btn btn-netral">
             Batal
         </button>
     @else
         <a href="{{ route('users.index') }}"
-            class="rounded-lg border border-gray-300 px-4 py-2.5 text-center text-sm font-medium text-gray-700 hover:bg-gray-50">
+            class="btn btn-netral">
             Batal
         </a>
     @endif
-    <button type="submit" class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
+    <button type="submit" class="btn btn-success">
         Submit
     </button>
 </div>

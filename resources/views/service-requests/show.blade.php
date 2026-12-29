@@ -43,20 +43,20 @@
                     </div>
                 </dl>
                 <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
-                    <a href="{{ route('pengajuan') }}" class="inline-flex items-center gap-2 rounded-base bg-gray-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800">
+                    <a href="{{ route('pengajuan') }}" class="btn btn-netral">
                         <x-icon name="arrow-left" class="w-4 h-4" />
                         <span>Kembali</span>
                     </a>
                     <div class="flex flex-wrap justify-end gap-3">
                         @if ($canEdit)
                             <a href="{{ route('pengajuan.edit', $serviceRequest->request_number) }}"
-                                class="btn-edit px-4! py-2.5! text-sm"><x-icon name="edit" class="h-4 w-4" /> Edit</a>
+                                class="btn btn-edit"><x-icon name="edit" class="h-4 w-4" /> Edit</a>
                         @endif
                         @if ($canCancel)
                             <button type="button" data-cancel-open="service-request-cancel-modal"
                                 data-cancel-action="{{ route('pengajuan.cancel', $serviceRequest->request_number) }}"
                                 data-cancel-label="{{ $serviceRequest->request_number }}"
-                                class="btn-hapus px-4! py-2.5! text-sm">Batalkan</button>
+                                class="btn btn-hapus">Batalkan</button>
                         @endif
                     </div>
                 </div>

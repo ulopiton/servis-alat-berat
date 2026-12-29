@@ -17,11 +17,11 @@
                 @include('stock.items._form', ['creating' => false])
                 <div class="flex flex-col-reverse gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end">
                     <a href="{{ route('items.index') }}"
-                        class="rounded-lg border border-gray-300 px-4 py-2.5 text-center text-sm font-medium text-gray-700 hover:bg-gray-50">
+                        class="btn btn-netral">
                         Batal
                     </a>
                     <button type="submit"
-                        class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
+                        class="btn btn-success">
                         Simpan perubahan
                     </button>
                 </div>
@@ -58,7 +58,7 @@
                                             class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900">
                                     </div>
                                     <button type="button" data-remove-serial-row
-                                        class="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
+                                        class="btn btn-sm btn-hapus">
                                         Hapus
                                     </button>
                                 </div>
@@ -80,7 +80,7 @@
                                         class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900">
                                 </div>
                                 <button type="button" data-remove-serial-row
-                                    class="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
+                                    class="btn btn-sm btn-hapus">
                                     Hapus
                                 </button>
                             </div>
@@ -96,11 +96,11 @@
                         @enderror
                         <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
                             <button type="button" data-add-serial-row
-                                class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                                class="btn btn-sm btn-success">
                                 Tambah baris serial
                             </button>
                             <button type="submit"
-                                class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
+                                class="btn btn-success">
                                 Tambah unit ke stok
                             </button>
                         </div>

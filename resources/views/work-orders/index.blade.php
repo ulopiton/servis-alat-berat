@@ -51,7 +51,7 @@
                     </x-guide-modal>
                     @can('work-orders.create')
                         <button type="button" data-work-order-create
-                            class="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800">
+                            class="btn btn-success">
                             Buat Work Order
                         </button>
                     @endcan
@@ -67,7 +67,7 @@
                         placeholder="Cari nomor WO, pengajuan, keluhan, atau plat kendaraan"
                         class="block w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-700 sm:max-w-md">
                     <button type="submit"
-                        class="rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">Cari</button>
+                        class="btn btn-netral">Cari</button>
                 </form>
 
                 <div class="overflow-x-auto">
@@ -126,7 +126,7 @@
                                                         data-request-label="{{ $workOrder->request_number }} Â· {{ $workOrder->plat_kendaraan }}"
                                                         data-date="{{ \Illuminate\Support\Carbon::parse($workOrder->created_at)->format('Y-m-d') }}"
                                                         data-items="{{ base64_encode(json_encode($rejectedItems)) }}"
-                                                        class="font-medium text-amber-700 hover:underline">Edit &amp; ajukan
+                                                        class="link-edit font-medium hover:underline">Edit &amp; ajukan
                                                         ulang</button>
                                                 @endcan
                                             @endif
@@ -137,7 +137,7 @@
                                                         data-wo-number="{{ $workOrder->wo_number }}"
                                                         data-request-label="{{ $workOrder->request_number }} · {{ $workOrder->plat_kendaraan }}"
                                                         data-status="{{ $workOrder->status }}"
-                                                        class="btn-success">Selesaikan</button>
+                                                        class="btn btn-sm btn-success">Selesaikan</button>
                                                 @endcan
                                             @endif
                                             @if (! in_array($workOrder->status, ['completed', 'cancelled'], true))
@@ -145,7 +145,7 @@
                                                     <button type="button" data-cancel-open="work-order-cancel-modal"
                                                         data-cancel-action="{{ route('work_orders.cancel', $workOrder->wo_number) }}"
                                                         data-cancel-label="{{ $workOrder->wo_number }}"
-                                                        class="btn-hapus">Batalkan</button>
+                                                        class="btn btn-sm btn-hapus">Batalkan</button>
                                                 @endcan
                                             @endif
                                         </div>
@@ -252,7 +252,7 @@
                     <div class="mb-2 flex items-center justify-between">
                         <h3 class="text-sm font-semibold text-gray-900">Suku cadang</h3>
                         <button type="button" data-add-item @disabled($itemCatalog->isEmpty())
-                            class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50">Tambah
+                            class="btn btn-sm btn-success">Tambah
                             item</button>
                     </div>
                     <div data-items-container class="space-y-3">
@@ -287,7 +287,7 @@
                                     <span data-item-unit class="whitespace-nowrap text-sm text-gray-500"></span>
                                 </div>
                                 <button type="button" data-remove-item
-                                    class="rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 sm:col-start-4">Hapus</button>
+                                    class="btn btn-sm btn-hapus sm:col-start-4">Hapus</button>
                             </div>
                         @endforeach
                     </div>
@@ -332,9 +332,9 @@
 
             <div class="flex flex-col-reverse gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end">
                 <button type="button" data-work-order-close
-                    class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700">Batal</button>
+                    class="btn btn-netral">Batal</button>
                 <button type="submit" data-work-order-submit
-                    class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">{{ $editMode ? 'Selesaikan WO' : 'Kirim ke approval' }}</button>
+                    class="btn btn-success">{{ $editMode ? 'Selesaikan WO' : 'Kirim ke approval' }}</button>
             </div>
         </form>
     </dialog>
@@ -408,7 +408,7 @@
                     remove.type = 'button';
                     remove.dataset.removeAttachment = String(index);
                     remove.setAttribute('aria-label', `Hapus ${file.name}`);
-                    remove.className = 'absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-sm font-bold text-red-600 shadow hover:bg-red-50';
+                    remove.className = 'btn-hapus inline-flex items-center justify-center border absolute right-1 top-1 h-6 w-6 rounded-full p-0 text-sm font-bold shadow';
                     remove.textContent = '×';
 
                     item.append(preview, caption, remove);
@@ -652,7 +652,7 @@
                 remove.type = 'button';
                 remove.dataset.removeItem = '';
                 remove.textContent = 'Hapus';
-                remove.className = 'rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 sm:col-start-4';
+                remove.className = 'btn btn-sm btn-hapus sm:col-start-4';
                 row.append(code, serial, quantityWrap, remove);
                 document.querySelector('[data-items-container]').append(row);
                 attachItemRow(row);

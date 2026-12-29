@@ -164,7 +164,7 @@
                         <form method="POST" action="{{ route('logout') }}" class="py-1">
                             @csrf
                             <button type="submit"
-                                class="w-full px-4 py-2 text-left text-sm text-red-600 hover:bg-gray-100">
+                                class="link-hapus w-full px-4 py-2 text-left text-sm">
                                 Keluar
                             </button>
                         </form>

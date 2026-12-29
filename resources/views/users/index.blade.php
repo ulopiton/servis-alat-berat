@@ -11,7 +11,7 @@
                     <p class="mt-1 text-sm text-gray-500">Kelola akun, role, dan hak akses pengguna aplikasi.</p>
                 </div>
                 <button type="button" data-modal-open="create-user-modal"
-                    class="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
+                    class="btn btn-success">
                     Tambah user
                 </button>
             </div>
@@ -23,9 +23,9 @@
                         <x-icon name="search" class="w-8 h-10 stroke-1 fill-gray-500" />
                         <input id="search" name="search" type="search" value="{{ $search }}"
                             placeholder="Cari username"
-                            class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
+                            class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
                         <button type="submit"
-                            class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                            class="btn btn-netral">
                             Cari
                         </button>
                     </form>
@@ -70,7 +70,7 @@
                                             @if ($isManageable)
                                             @can('users.update')
                                                 <button type="button" data-modal-open="edit-user-modal-{{ $user->id_user }}"
-                                                    class="btn-edit"><x-icon name="edit" class="h-4 w-4" /> Edit
+                                                    class="btn btn-sm btn-edit"><x-icon name="edit" class="h-4 w-4" /> Edit
                                                 </button>
                                             @endcan
                                             @can('users.update')
@@ -78,7 +78,7 @@
                                                     data-confirm="{{ $user->is_active ? 'Nonaktifkan user ini?' : 'Aktifkan user ini?' }}">
                                                     @csrf
                                                     @method('PATCH')
-                                                    <button type="submit" class="btn-edit">
+                                                    <button type="submit" class="btn btn-sm {{ $user->is_active ? 'btn-edit' : 'btn-success' }}">
                                                         @if ($user->is_active)<x-icon name="disable" class="h-4 w-4" />@endif
                                                         {{ $user->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
                                                     </button>
@@ -89,7 +89,7 @@
                                                     data-confirm="Hapus user ini?">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <button type="submit" class="btn-hapus"><x-icon name="hapus"
+                                                    <button type="submit" class="btn btn-sm btn-hapus"><x-icon name="hapus"
                                                             class="h-4 w-4" /> Hapus</button>
                                                 </form>
                                             @endcan

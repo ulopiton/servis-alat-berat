@@ -1,7 +1,7 @@
 @props(['id', 'title'])
 
 <button type="button" data-guide-open="{{ $id }}"
-    class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-center text-sm font-medium text-gray-700 hover:bg-gray-50">
+    class="btn btn-netral">
     Petunjuk
 </button>
 
@@ -20,7 +20,7 @@
         </div>
         <div class="flex justify-end border-t border-gray-100 p-5">
             <button type="button" data-guide-close
-                class="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800">
+                class="btn btn-success">
                 Mengerti
             </button>
         </div>

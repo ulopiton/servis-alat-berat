@@ -86,7 +86,7 @@
                     </p>
                 </div>
                 <button type="button" data-add-serial-row
-                    class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700">Tambah
+                    class="btn btn-sm btn-success">Tambah
                     baris</button>
             </div>
             <div class="space-y-3" data-serial-entries>
@@ -108,7 +108,7 @@
                                 class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm">
                         </div>
                         <button type="button" data-remove-serial-row
-                            class="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700">Hapus</button>
+                            class="btn btn-sm btn-hapus">Hapus</button>
                     </div>
                 @endforeach
             </div>
@@ -123,7 +123,7 @@
                             min="1900" max="{{ now()->year + 1 }}" data-serial-year-input
                             class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm"></div>
                     <button type="button" data-remove-serial-row
-                        class="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700">Hapus</button>
+                        class="btn btn-sm btn-hapus">Hapus</button>
                 </div>
             </template>
             @if ($useOldInput)

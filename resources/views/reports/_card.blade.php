@@ -16,13 +16,13 @@
         </div>
         <div class="flex shrink-0 gap-2">
             <a href="{{ route('reports.export', array_merge(['report' => $reportType, 'format' => 'csv'], $queryFilters)) }}"
-                class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Ekspor
+                class="btn btn-sm btn-success">Ekspor
                 CSV</a>
             <a href="{{ route('reports.export', array_merge(['report' => $reportType, 'format' => 'xlsx'], $queryFilters)) }}"
-                class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Ekspor
+                class="btn btn-sm btn-success">Ekspor
                 Excel</a>
             <a href="{{ route('reports.export', array_merge(['report' => $reportType, 'format' => 'pdf'], $queryFilters)) }}"
-                class="rounded-lg bg-teal-700 px-3 py-2 text-sm font-medium text-white hover:bg-teal-800">Ekspor PDF</a>
+                class="btn btn-sm btn-success">Ekspor PDF</a>
         </div>
     </div>
 
@@ -51,9 +51,9 @@
         </div>
         <div class="flex items-end justify-end gap-2">
             <a href="{{ route('reports.show', $reportType) }}"
-                class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100">Reset</a>
+                class="btn btn-netral">Reset</a>
             <button type="submit"
-                class="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800">Terapkan</button>
+                class="btn btn-success">Terapkan</button>
         </div>
     </form>
 
@@ -79,7 +79,7 @@
                         <td class="whitespace-nowrap px-4 py-3 text-right">
                             @if (isset($row['_detail_url']))
                                 <a href="{{ $row['_detail_url'] }}"
-                                    class="inline-flex rounded-lg border border-teal-200 px-3 py-1.5 text-sm font-medium text-teal-700 hover:bg-teal-50">Detail</a>
+                                    class="btn btn-sm btn-success">Detail</a>
                             @endif
                         </td>
                     </tr>

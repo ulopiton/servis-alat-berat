@@ -48,7 +48,7 @@
                             <input id="return-reason" name="return_reason" type="text" maxlength="500" value="{{ old('return_reason') }}" required placeholder="Contoh: suku cadang tidak jadi digunakan" class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
                         </div>
                         <div class="md:col-span-2 flex justify-end border-t border-gray-100 pt-4">
-                            <button type="submit" class="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800">Simpan catatan retur</button>
+                            <button type="submit" class="btn btn-success">Simpan catatan retur</button>
                         </div>
                     </form>
                 @else

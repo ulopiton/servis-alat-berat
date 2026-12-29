@@ -5,9 +5,9 @@
         <p data-confirm-message class="mt-2 text-sm text-gray-600"></p>
         <div class="mt-5 flex justify-end gap-3">
             <button value="cancel" autofocus
-                class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">Batal</button>
+                class="btn btn-netral">Batal</button>
             <button value="confirm"
-                class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">Ya, lanjutkan</button>
+                class="btn btn-success">Ya, lanjutkan</button>
         </div>
     </form>
 </dialog>

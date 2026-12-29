@@ -68,13 +68,13 @@
     <div class="flex justify-end gap-3">
         @if ($insideModal ?? false)
             <button type="button" data-service-request-close
-                class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-200">Batal</button>
+                class="btn btn-netral">Batal</button>
         @else
             <a href="{{ $serviceRequest ? route('pengajuan.show', $serviceRequest->request_number) : route('pengajuan') }}"
-                class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-200">Batal</a>
+                class="btn btn-netral">Batal</a>
         @endif
         <button type="submit"
-            class="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800">Simpan
+            class="btn btn-success">Simpan
         </button>
     </div>
 </form>

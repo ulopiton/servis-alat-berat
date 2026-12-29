@@ -71,16 +71,16 @@
 <div class="flex flex-col-reverse gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end">
     @if ($inModal ?? false)
         <button type="button" data-modal-close="{{ $modalId }}"
-            class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            class="btn btn-netral">
             Batal
         </button>
     @else
         <a href="{{ route('vehicles.index') }}"
-            class="rounded-lg border border-gray-300 px-4 py-2.5 text-center text-sm font-medium text-gray-700 hover:bg-gray-50">
+            class="btn btn-netral">
             Batal
         </a>
     @endif
-    <button type="submit" class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">
+    <button type="submit" class="btn btn-success">
         {{ $submitLabel }}
     </button>
 </div>

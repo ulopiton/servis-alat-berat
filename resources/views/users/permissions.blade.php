@@ -63,7 +63,7 @@
                     @endphp
                     <a href="{{ route('permissions.index', ['role' => $roleOption->name]) }}"
                         @if ($isSelected) aria-current="page" @endif
-                        class="rounded-lg border px-4 py-2 text-sm font-medium {{ $isSelected ? 'border-teal-600 bg-teal-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50' }}">
+                        class="btn {{ $isSelected ? 'border-teal-600 bg-teal-600 text-white' : 'btn-netral' }}">
                         {{ $roleLabels[$roleOption->name] }}
                     </a>
                 @endforeach
@@ -87,7 +87,7 @@
                         </div>
                         @unless ($isSuperAdminRole)
                             <button type="submit"
-                                class="rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 focus:outline-none focus:ring-4 focus:ring-teal-200">
+                                class="btn btn-success">
                                 Simpan matriks
                             </button>
                         @endunless

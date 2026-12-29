@@ -82,9 +82,9 @@
                                 placeholder="Isi alasan jika work order ditolak"></textarea>
                             <div class="mt-3 flex flex-wrap justify-end gap-3">
                                 <button type="submit" name="approval_decision" value="rejected"
-                                    class="rounded-lg border border-red-200 px-4 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50">Tolak</button>
+                                    class="btn btn-hapus">Tolak</button>
                                 <button type="submit" name="approval_decision" value="approved"
-                                    class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">Setujui</button>
+                                    class="btn btn-success">Setujui</button>
                             </div>
                         </form>
                     </article>

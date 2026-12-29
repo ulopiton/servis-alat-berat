@@ -25,7 +25,7 @@
                     </x-guide-modal>
                     @if (auth()->user()->can('service-requests.create'))
                         <button type="button" data-service-request-open
-                            class="rounded-lg bg-teal-700 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-teal-800">
+                            class="btn btn-success">
                             Catat Pengajuan
                         </button>
                     @endif
@@ -49,7 +49,7 @@
                     <input name="search" type="search" value="{{ $search }}"
                         placeholder="Cari nomor, plat, atau keluhan"
                         class="w-full max-w-md rounded-lg border border-gray-200 px-3 py-2.5 text-sm">
-                    <button class="rounded-lg border border-gray-200 px-4 py-2.5 text-sm">Cari</button>
+                    <button class="btn btn-netral">Cari</button>
                 </form>
                 <div class="overflow-x-auto">
                     <table class="w-full min-w-212.5 text-left text-sm text-gray-600">
@@ -90,8 +90,8 @@
                                     <td class="whitespace-nowrap px-4 py-4">
                                         <div class="flex gap-2">
                                             <a href="{{ route('pengajuan.show', $serviceRequest->request_number) }}"
-                                                class="inline-flex items-center gap-1 rounded-lg bg-gray-700 px-3 py-2 text-xs font-semibold text-white hover:bg-gray-800">
-                                                <x-icon name="search" class="h-4 w-4 fill-white" /> Lihat detail
+                                                class="btn btn-sm btn-success">
+                                                <x-icon name="search" class="h-4 w-4 fill-current" /> Lihat detail
                                             </a>
                                         </div>
                                     </td>

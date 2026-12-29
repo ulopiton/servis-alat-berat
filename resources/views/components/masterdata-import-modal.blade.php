@@ -2,7 +2,7 @@
 
 @php($modalId = 'masterdata-import-' . $entity)
 <button type="button" data-import-open="{{ $modalId }}"
-    class="rounded-lg border border-teal-700 px-4 py-2.5 text-sm font-medium text-teal-800 hover:bg-teal-50">
+    class="btn btn-success">
     Import Excel
 </button>
 
@@ -28,7 +28,7 @@
                     <p class="mt-1 text-xs text-gray-600">Header dicocokkan otomatis dengan label, key, atau nama kolom alternatif. Baris judul boleh ada sebelum header.</p>
                 </div>
                 <button type="button" data-import-template
-                    class="shrink-0 rounded-lg bg-teal-700 px-3 py-2 text-sm font-medium text-white hover:bg-teal-800">Download
+                    class="btn btn-sm btn-success shrink-0">Download
                     Template (.xlsx)</button>
             </div>
             <div data-import-badges class="mt-3 flex flex-wrap gap-2"></div>
@@ -45,9 +45,9 @@
             </div>
             <div class="mt-2 flex gap-2">
                 <button type="button" data-import-change
-                    class="hidden text-sm font-medium text-teal-700 hover:underline">Ganti file</button>
+                    class="link-success hidden text-sm font-medium hover:underline">Ganti file</button>
                 <button type="button" data-import-remove
-                    class="hidden text-sm font-medium text-red-700 hover:underline">Hapus file</button>
+                    class="link-hapus hidden text-sm font-medium hover:underline">Hapus file</button>
             </div>
             <div data-import-status role="status" class="mt-2 text-sm text-gray-600"></div>
         </section>
@@ -74,9 +74,9 @@
 
     <div class="flex flex-col-reverse gap-2 border-t border-gray-200 bg-gray-50 p-4 sm:flex-row sm:justify-end">
         <button type="button" data-import-cancel
-            class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100">Batal</button>
+            class="btn btn-netral">Batal</button>
         <button type="button" data-import-submit disabled
-            class="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50">
+            class="btn btn-success">
             <x-icon name="spinner" class="hidden h-4 w-4 animate-spin" data-import-spinner />
             <span data-import-submit-label>Import 0 Data</span>
         </button>

@@ -38,7 +38,7 @@
                     Ingat saya
                 </label>
                 <button type="submit"
-                    class="w-full rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700 focus:outline-none focus:ring-4 focus:ring-teal-200">
+                    class="btn btn-success w-full">
                     Masuk
                 </button>
             </form>

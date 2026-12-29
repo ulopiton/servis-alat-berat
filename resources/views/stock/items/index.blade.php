@@ -18,7 +18,7 @@
                     <div class="flex flex-wrap gap-2">
                         @can('items.create')
                             <button type="button" data-modal-open="item-create-modal" data-modal-reset-form="item-create-modal"
-                                class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700">Tambah suku cadang</button>
+                                class="btn btn-success">Tambah suku cadang</button>
                         @endcan
                         @can('items.import')
                             <x-masterdata-import-modal entity="items" title="Suku Cadang"
@@ -64,9 +64,9 @@
                         <label for="item-search" class="sr-only">Cari suku cadang</label> <x-icon name="search"
                             class="w-8 h-10 stroke-1 fill-gray-500" /> <input id="item-search" name="search" type="search"
                             value="{{ $search }}" placeholder="Cari nama, kode, atau kategori"
-                            class="block w-full rounded-lg border border-gray-200 px-3 py-2 text-sm">
+                            class="block w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm">
                         <button
-                            class="rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700">Cari</button>
+                            class="btn btn-netral">Cari</button>
                     </form>
                 </div>
                 <div class="overflow-x-auto">
@@ -101,14 +101,14 @@
                                         <div class="flex justify-end gap-3">
                                             @can('items.update')
                                                 <button type="button" data-modal-open="item-edit-{{ $loop->index }}"
-                                                    class="btn-edit"><x-icon name="edit" class="h-4 w-4" /> Edit</button>
+                                                    class="btn btn-sm btn-edit"><x-icon name="edit" class="h-4 w-4" /> Edit</button>
                                             @endcan
                                             @can('items.update')
                                                 <form method="POST" action="{{ route('items.toggle-active', $item->code_item) }}"
                                                     data-confirm="{{ $item->is_active ? 'Nonaktifkan suku cadang ini?' : 'Aktifkan suku cadang ini?' }}">
                                                     @csrf
                                                     @method('PATCH')
-                                                    <button type="submit" class="btn-edit">
+                                                    <button type="submit" class="btn btn-sm {{ $item->is_active ? 'btn-edit' : 'btn-success' }}">
                                                         @if ($item->is_active)<x-icon name="disable" class="h-4 w-4" />@endif
                                                         {{ $item->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
                                                     </button>
@@ -117,7 +117,7 @@
                                             @can('items.delete')
                                                 <form method="POST" action="{{ route('items.destroy', $item->code_item) }}"
                                                     data-confirm="Hapus suku cadang ini?">@csrf
-                                                    @method('DELETE')<button type="submit" class="btn-hapus"><x-icon
+                                                    @method('DELETE')<button type="submit" class="btn btn-sm btn-hapus"><x-icon
                                                             name="hapus" class="h-4 w-4" /> Hapus</button></form>
                                             @endcan
                                         </div>
@@ -160,8 +160,8 @@
                     ])
                     <div class="flex justify-end gap-3 border-t border-gray-100 pt-4"><button type="button"
                             data-modal-close="item-create-modal"
-                            class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm">Batal</button><button
-                            class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white">Simpan suku
+                            class="btn btn-netral">Batal</button><button
+                            class="btn btn-success">Simpan suku
                             cadang</button></div>
                 </form>
             </dialog>
@@ -218,8 +218,8 @@
                         @endif
                         <div class="flex justify-end gap-3 border-t border-gray-100 pt-4"><button type="button"
                                 data-modal-close="item-edit-{{ $loop->index }}"
-                                class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm">Batal</button><button
-                                class="rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white">Simpan
+                                class="btn btn-netral">Batal</button><button
+                                class="btn btn-success">Simpan
                                 perubahan</button></div>
                     </form>
                 </dialog>

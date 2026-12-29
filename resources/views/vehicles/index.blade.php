@@ -14,7 +14,7 @@
                     <div class="flex flex-wrap gap-2">
                         @can('vehicles.create')
                             <button type="button" data-modal-open="create-vehicle-modal"
-                                class="inline-flex items-center rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-teal-700 gap-2">
+                                class="btn btn-success">
                                 Tambah kendaraan
                             </button>
                         @endcan
@@ -39,9 +39,9 @@
                         <x-icon name="search" class="w-8 h-10 stroke-1 fill-gray-500" />
                         <input id="search" name="search" type="search" value="{{ $search }}"
                             placeholder="Cari plat, nomor body, merek, atau driver"
-                            class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
+                            class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-teal-500 focus:ring-teal-500">
                         <button type="submit"
-                            class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                            class="btn btn-netral">
                             Cari
                         </button>
                     </form>
@@ -81,7 +81,7 @@
                                                 @can('vehicles.update')
                                                     <button type="button"
                                                         data-modal-open="edit-vehicle-modal-{{ $vehicle->id_vehicle }}"
-                                                        class="btn-edit">
+                                                        class="btn btn-sm btn-edit">
                                                         <x-icon name="edit" class="w-4 h-4" />
                                                         Edit
                                                     </button>
@@ -91,7 +91,7 @@
                                                         data-confirm="{{ $vehicle->is_active ? 'Nonaktifkan kendaraan ini?' : 'Aktifkan kendaraan ini?' }}">
                                                         @csrf
                                                         @method('PATCH')
-                                                        <button type="submit" class="btn-edit">
+                                                        <button type="submit" class="btn btn-sm {{ $vehicle->is_active ? 'btn-edit' : 'btn-success' }}">
                                                             @if ($vehicle->is_active)<x-icon name="disable" class="h-4 w-4" />@endif
                                                             {{ $vehicle->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
                                                         </button>
@@ -103,7 +103,7 @@
                                                         data-confirm="Hapus kendaraan ini?">
                                                         @csrf
                                                         @method('DELETE')
-                                                        <button type="submit" class="btn-hapus">
+                                                        <button type="submit" class="btn btn-sm btn-hapus">
                                                             <x-icon name="hapus" class="w-4 h-4" />
                                                             Hapus
                                                         </button>

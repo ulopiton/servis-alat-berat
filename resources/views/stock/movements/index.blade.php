@@ -15,12 +15,12 @@
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <a href="{{ route('stock-returns.index') }}"
-                        class="rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                        class="btn btn-netral">
                         Retur suku cadang
                     </a>
                     @can('items.view')
                         <a href="{{ route('items.index') }}"
-                            class="rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                            class="btn btn-netral">
                             Data suku cadang
                         </a>
                     @endcan

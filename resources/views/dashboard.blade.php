@@ -29,7 +29,7 @@
                     <div>
                         <label for="period" class="mb-1 block text-xs font-medium text-gray-600">Periode</label>
                         <select id="period" name="period"
-                            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
+                            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900">
                             @foreach ($periodNames as $value => $label)
                                 <option value="{{ $value }}" @selected($period === $value)>{{ $label }}</option>
                             @endforeach
@@ -38,12 +38,12 @@
                     <div>
                         <label for="date" class="mb-1 block text-xs font-medium text-gray-600">Tanggal acuan</label>
                         <input id="date" name="date" type="date" value="{{ $selectedDate }}"
-                            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
+                            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900">
                     </div>
                     <div>
                         <label for="approval" class="mb-1 block text-xs font-medium text-gray-600">Status approval work order</label>
                         <select id="approval" name="approval"
-                            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
+                            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900">
                             @foreach ($approvalNames as $value => $label)
                                 <option value="{{ $value }}" @selected($approval === $value)>{{ $label }}</option>
                             @endforeach
@@ -51,9 +51,9 @@
                     </div>
                     <div class="flex items-end justify-end gap-2">
                         <a href="{{ route('dashboard') }}"
-                            class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Reset</a>
+                            class="btn btn-netral">Reset</a>
                         <button type="submit"
-                            class="rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700">Terapkan</button>
+                            class="btn btn-success">Terapkan</button>
                     </div>
                 </form>
             </div>
