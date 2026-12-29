@@ -16,7 +16,7 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($this->userWithRole('admin'))->get('/dashboard')->assertOk();
 
         preg_match_all('/<article.*?<p[^>]*>(.*?)<\/p>/s', $response->getContent(), $matches);
-        $this->assertSame(['Pengajuan servis', 'WO disetujui', 'Servis selesai', 'Retur tercatat'], $matches[1]);
+        $this->assertSame(['Pengajuan Servis', 'Work Order Disetujui', 'Servis Selesai', 'Retur Tercatat'], $matches[1]);
         $response->assertDontSee('berserial');
     }
 

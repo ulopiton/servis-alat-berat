@@ -18,6 +18,20 @@
                     class="absolute -inset-s-7.75 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-teal-100 ring-4 ring-white">
                     <span class="h-2 w-2 rounded-full bg-teal-600"></span>
                 </span>
+                <time class="text-xs font-medium uppercase tracking-wide text-teal-700">29 Desember 2026</time>
+                <h3 class="mt-1 text-base font-semibold text-gray-900">V 1.1.0</h3>
+                <ul class="mt-3 list-inside list-disc space-y-2 text-sm leading-6 text-gray-600">
+                    <li>Mode gelap dan notifikasi toast universal</li>
+                    <li>Kode otomatis dan matriks izin</li>
+                    <li>Tampilan navbar dan card dashboard diperbarui</li>
+                    <li>Halaman indeks Report dihapus; laporan dibuka lewat sidebar</li>
+                </ul>
+            </li>
+            <li class="relative ms-6">
+                <span
+                    class="absolute -inset-s-7.75 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-teal-100 ring-4 ring-white">
+                    <span class="h-2 w-2 rounded-full bg-teal-600"></span>
+                </span>
                 <time class="text-xs font-medium uppercase tracking-wide text-teal-700">19 November 2026</time>
                 <h3 class="mt-1 text-base font-semibold text-gray-900">V 1.0.0</h3>
                 <ul class="mt-3 list-inside list-disc space-y-2 text-sm leading-6 text-gray-600">
