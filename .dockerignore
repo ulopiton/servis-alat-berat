@@ -1,16 +1,33 @@
+# Dependensi dan hasil build (dibuat ulang di dalam image)
 vendor
 node_modules
-.git
+public/build
+public/hot
+public/storage
+bootstrap/cache/*.php
+
+# Rahasia dan konfigurasi lokal
 .env
 .env.*
 !.env.example
 auth.json
-.claude
+
+# Git, editor, dan alat bantu
+.git
 .vscode
+.claude
+.mcp.json
+
+# Tidak dibutuhkan saat aplikasi berjalan
+tests
+phpunit.xml
 .phpunit.result.cache
-public/hot
-public/storage
-bootstrap/cache/*.php
+README.md
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Data runtime lokal
 storage/logs/*.log
 storage/framework/cache/data/*
 storage/framework/sessions/*

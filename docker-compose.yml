@@ -1,12 +1,17 @@
 services:
   app:
     build: .
+    image: servis-alat-berat
+    container_name: servis-alat-berat
+    restart: unless-stopped
     ports:
       - "8000:8000"
     volumes:
-      - .:/app
-      - /app/vendor
+      - ./.env:/app/.env:ro
+      - ./storage/app:/app/storage/app
     environment:
       DB_HOST: host.docker.internal
       APP_URL: http://localhost:8000
       PHP_CLI_SERVER_WORKERS: 4
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
