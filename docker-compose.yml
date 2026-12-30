@@ -8,3 +8,5 @@ services:
       - /app/vendor
     environment:
       DB_HOST: host.docker.internal
+      APP_URL: http://localhost:8000
+      PHP_CLI_SERVER_WORKERS: 4

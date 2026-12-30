@@ -7,6 +7,8 @@ RUN install-php-extensions pdo_mysql zip gd intl bcmath exif
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
+RUN printf 'upload_max_filesize=10M\npost_max_size=64M\nmemory_limit=512M\n' > /usr/local/etc/php/conf.d/app.ini
+
 WORKDIR /app
 COPY . .
 RUN composer install

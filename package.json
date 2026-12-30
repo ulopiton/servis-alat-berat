@@ -18,6 +18,6 @@
     },
     "dependencies": {
         "flowbite": "^2.3.0",
-        "xlsx": "file:vendor/xlsx-0.20.3.tgz"
+        "xlsx": "file:packages/xlsx-0.20.3.tgz"
     }
 }
