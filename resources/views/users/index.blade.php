@@ -79,7 +79,7 @@
                                                     @csrf
                                                     @method('PATCH')
                                                     <button type="submit" class="btn btn-sm {{ $user->is_active ? 'btn-edit' : 'btn-success' }}">
-                                                        @if ($user->is_active)<x-icon name="disable" class="h-4 w-4" />@endif
+                                                        <x-icon :name="$user->is_active ? 'disable' : 'enable'" class="h-4 w-4" />
                                                         {{ $user->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
                                                     </button>
                                                 </form>

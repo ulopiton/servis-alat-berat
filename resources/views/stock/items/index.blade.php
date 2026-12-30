@@ -109,7 +109,7 @@
                                                     @csrf
                                                     @method('PATCH')
                                                     <button type="submit" class="btn btn-sm {{ $item->is_active ? 'btn-edit' : 'btn-success' }}">
-                                                        @if ($item->is_active)<x-icon name="disable" class="h-4 w-4" />@endif
+                                                        <x-icon :name="$item->is_active ? 'disable' : 'enable'" class="h-4 w-4" />
                                                         {{ $item->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
                                                     </button>
                                                 </form>
@@ -132,12 +132,9 @@
                         </tbody>
                     </table>
                 </div>
-                <div
-                    class="flex flex-col gap-3 border-t border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                    <p class="text-xs text-gray-500">Menampilkan
-                        {{ $items->firstItem() ?? 0 }}–{{ $items->lastItem() ?? 0 }} dari {{ $items->total() }} data</p>
-                    {{ $items->links() }}
-                </div>
+                @if ($items->hasPages())
+                    <div class="border-t border-gray-100 px-5 py-4">{{ $items->links() }}</div>
+                @endif
             </section>
         </div>
 

@@ -10,7 +10,11 @@
             'approved' => ['Disetujui', 'bg-teal-50 text-teal-700'],
             'rejected' => ['Ditolak', 'bg-red-50 text-red-700'],
         ];
-        $statusLabels = ['in_progress' => 'Dalam proses', 'completed' => 'Selesai', 'cancelled' => 'Dibatalkan'];
+        $statusLabels = [
+            'in_progress' => ['Dalam proses', 'bg-blue-50 text-blue-700'],
+            'completed' => ['Selesai', 'bg-teal-50 text-teal-700'],
+            'cancelled' => ['Dibatalkan', 'bg-red-50 text-red-700'],
+        ];
         $resubmitMode = $editWorkOrder !== null && old('resubmit') === '1';
         $editMode = $editWorkOrder !== null && !$resubmitMode;
         $autoOpenModal = $errors->any() && old('work_order_form') === '1';
@@ -80,7 +84,7 @@
                                 <th class="px-4 py-3">Suku cadang</th>
                                 <th class="px-4 py-3">Approval</th>
                                 <th class="px-4 py-3">Status kerja</th>
-                                <th class="px-4 py-3 text-right">Aksi</th>
+                                <th class="px-4 py-3">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100">
@@ -89,6 +93,8 @@
                                     [$approvalLabel, $approvalClass] = $approvalLabels[
                                         $workOrder->wo_status_approval
                                     ] ?? ['Tidak diketahui', 'bg-gray-100 text-gray-700'];
+                                    [$statusLabel, $statusClass] = $statusLabels[$workOrder->status]
+                                        ?? [$workOrder->status, 'bg-gray-100 text-gray-700'];
                                 @endphp
                                 <tr>
                                     <td class="whitespace-nowrap px-5 py-4 font-semibold text-gray-900">
@@ -106,7 +112,8 @@
                                     <td class="px-4 py-4"><span
                                             class="inline-flex rounded-md px-2.5 py-1 text-xs font-medium {{ $approvalClass }}">{{ $approvalLabel }}</span>
                                     </td>
-                                    <td class="px-4 py-4">{{ $statusLabels[$workOrder->status] ?? $workOrder->status }}
+                                    <td class="px-4 py-4"><span
+                                            class="inline-flex rounded-md px-2.5 py-1 text-xs font-medium {{ $statusClass }}">{{ $statusLabel }}</span>
                                         @if ($workOrder->status === 'cancelled' && $workOrder->cancel_reason)
                                             <span class="mt-1 block text-xs text-red-700">Alasan: {{ $workOrder->cancel_reason }}</span>
                                         @endif
@@ -115,7 +122,7 @@
                                         @endif
                                     </td>
                                     <td class="px-4 py-4">
-                                        <div class="flex justify-end gap-3">
+                                        <div class="flex justify-start gap-3">
                                             @if ($workOrder->wo_status_approval === 'rejected')
                                                 @can('work-orders.update')
                                                     @php($rejectedItems = $rejectedWorkOrderItems->get($workOrder->wo_number, collect())->values())
