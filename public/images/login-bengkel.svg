@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 340" fill="none">
+  <!-- latar kota -->
+  <path fill="#0d857c" d="M0 330V190h44v-34h52v48h40v126zM344 330V168h46v-30h50v52h40v140z"/>
+  <!-- bangunan bengkel -->
+  <path fill="#ccfbf1" d="M52 134h376v196H52z"/>
+  <path fill="#134e4a" d="M36 134 240 62l204 72v12H36z"/>
+  <path fill="#5eead4" d="M240 62 36 134h18l186-65.500L426 134h18z"/>
+  <!-- papan kunci pas -->
+  <circle cx="240" cy="108" r="19" fill="#f0fdfa"/>
+  <path transform="translate(228 96)" fill="#0f766e" d="M11 7.500a5.500 5.500 0 0 1 7.664-5.058.75.75 0 0 1 .235 1.220L16.311 6.250l1.440 1.440 2.587-2.590a.75.75 0 0 1 1.220.236 5.500 5.500 0 0 1-6.344 7.512L6.902 21.160A2.871 2.871 0 1 1 2.840 17.100l8.311-8.312A5.500 5.500 0 0 1 11 7.500"/>
+  <!-- ruang dalam -->
+  <path fill="#115e59" d="M84 164h312v166H84z"/>
+  <path fill="#99f6e4" d="M84 164h312v8H84zM84 176h312v5H84z"/>
+  <!-- lampu -->
+  <path stroke="#99f6e4" stroke-width="2" d="M160 181v12M320 181v12"/>
+  <path fill="#fde68a" d="M148 201c0-5 5-8 12-8s12 3 12 8zM308 201c0-5 5-8 12-8s12 3 12 8z"/>
+  <path fill="#fde68a" opacity=".08" d="M148 201h24l34 129h-92zM308 201h24l34 129h-92z"/>
+  <!-- papan perkakas -->
+  <rect x="98" y="212" width="62" height="42" rx="3" fill="#0f766e"/>
+  <g stroke="#99f6e4" stroke-width="3" stroke-linecap="round">
+    <path d="M110 222v22M124 222v14M138 222v22M150 222v14"/>
+    <path d="M106 222h8M120 236h8M146 236h8"/>
+  </g>
+  <circle cx="138" cy="223" r="4" fill="#99f6e4"/>
+  <!-- lemari perkakas -->
+  <rect x="98" y="276" width="56" height="48" rx="3" fill="#2dd4bf"/>
+  <path fill="#0f766e" d="M104 284h44v8h-44zM104 297h44v8h-44zM104 310h44v8h-44z"/>
+  <path fill="#ccfbf1" d="M120 287h12v2h-12zM120 300h12v2h-12zM120 313h12v2h-12z"/>
+  <circle cx="106" cy="327" r="3.500" fill="#042f2e"/><circle cx="146" cy="327" r="3.500" fill="#042f2e"/>
+  <!-- ekskavator: lengan -->
+  <path stroke="#f59e0b" stroke-width="13" stroke-linejoin="round" stroke-linecap="round" d="m272 268-36-50-40 32"/>
+  <path stroke="#fbbf24" stroke-width="10" stroke-linecap="round" d="m196 250-3 36"/>
+  <path stroke="#ccfbf1" stroke-width="4" stroke-linecap="round" d="m262 268-20-34"/>
+  <circle cx="236" cy="218" r="4" fill="#78350f"/><circle cx="196" cy="250" r="4" fill="#78350f"/>
+  <path fill="#334155" d="M180 284h26l4 14c2 14-6 24-20 26l-14 2 4-7-8-2 7-6-6-5 7-4z"/>
+  <!-- ekskavator: badan -->
+  <path fill="#fbbf24" d="M258 262h104a10 10 0 0 1 10 10v22H258z"/>
+  <path fill="#f59e0b" d="M258 284h114v10H258z"/>
+  <path fill="#fbbf24" d="M266 262v-40a6 6 0 0 1 6-6h34a8 8 0 0 1 8 7l5 39z"/>
+  <path fill="#ccfbf1" d="M273 256v-29a4 4 0 0 1 4-4h26a4 4 0 0 1 4 3.500l4 29.500z"/>
+  <path fill="#fff" opacity=".6" d="m280 256 14-33h7l-14 33z"/>
+  <path stroke="#78350f" stroke-width="2.500" stroke-linecap="round" d="M336 271h22M336 277h22"/>
+  <path fill="#334155" d="M346 246h7v16h-7zM290 294h40v6h-40z"/>
+  <!-- rantai roda -->
+  <rect x="248" y="300" width="126" height="30" rx="15" fill="#1e293b"/>
+  <rect x="254" y="306" width="114" height="18" rx="9" fill="#475569"/>
+  <g fill="#cbd5e1"><circle cx="264" cy="315" r="6"/><circle cx="287" cy="317" r="4.500"/><circle cx="311" cy="317" r="4.500"/><circle cx="335" cy="317" r="4.500"/><circle cx="358" cy="315" r="6"/></g>
+  <!-- tumpukan ban -->
+  <g fill="#1e293b"><rect x="24" y="314" width="48" height="16" rx="7"/><rect x="24" y="298" width="48" height="16" rx="7"/><rect x="24" y="282" width="48" height="16" rx="7"/></g>
+  <path stroke="#64748b" stroke-width="2" stroke-linecap="round" d="M34 290h28M34 306h28M34 322h28"/>
+  <!-- drum oli -->
+  <rect x="414" y="280" width="36" height="50" rx="4" fill="#2dd4bf"/>
+  <path fill="#0f766e" d="M414 294h36v3h-36zM414 312h36v3h-36z"/>
+  <!-- kerucut -->
+  <path fill="#fb923c" d="m387 300 4-2 4 2 8 27h-24z"/><path fill="#fff" d="m384.500 309 13 0 2.500 8h-18z"/><path fill="#ea580c" d="M375 326h32v4h-32z"/>
+  <!-- lantai -->
+  <path fill="#134e4a" d="M0 330h480v10H0z"/>
+</svg>

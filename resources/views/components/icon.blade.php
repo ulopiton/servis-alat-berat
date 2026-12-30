@@ -1,7 +1,7 @@
 @props(['name', 'class' => 'svg'])
 
 @php
-    $strokeIcons = ['edit', 'hapus', 'search', 'disable', 'enable', 'close', 'chevron-down', 'bell', 'moon', 'sun',
+    $strokeIcons = ['edit', 'hapus', 'search', 'disable', 'enable', 'eye', 'eye-off', 'close', 'chevron-down', 'chevron-right', 'bell', 'moon', 'sun',
         'dashboard', 'master-data', 'users', 'drivers', 'vehicles', 'mechanics', 'items', 'transaksi', 'service-request', 'work-order', 'stock-return', 'approval', 'report', 'report-service', 'report-work-order', 'report-stock', 'user-setting', 'permission'];
     $viewBox = ['close' => '0 0 14 14'][$name] ?? '0 0 24 24';
 @endphp
@@ -36,6 +36,17 @@
                 <path d="m9 12 2 2 4-4" />
             @break
 
+            @case('eye')
+                <path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12" />
+                <circle cx="12" cy="12" r="3" />
+            @break
+
+            @case('eye-off')
+                <path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12" />
+                <circle cx="12" cy="12" r="3" />
+                <path d="m4 4 16 16" />
+            @break
+
             @case('disable')
                 <circle cx="12" cy="12" r="10" />
                 <path d="m4.9 4.9 14.2 14.2" />
@@ -47,6 +58,10 @@
 
             @case('chevron-down')
                 <path d="m19 9-7 7-7-7" />
+            @break
+
+            @case('chevron-right')
+                <path d="m9 5 7 7-7 7" />
             @break
 
             @case('moon')

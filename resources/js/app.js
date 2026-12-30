@@ -374,7 +374,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const showPassword = field.type === 'password';
         field.type = showPassword ? 'text' : 'password';
-        button.textContent = showPassword ? 'Sembunyikan' : 'Tampilkan';
+        const label = showPassword ? 'Sembunyikan' : 'Tampilkan';
+
+        // Icon buttons swap their icon through aria-pressed; only text buttons get new text.
+        if (button.querySelector('svg')) {
+            button.setAttribute('aria-label', `${label} password`);
+        } else {
+            button.textContent = label;
+        }
+
         button.setAttribute('aria-pressed', String(showPassword));
     });
 

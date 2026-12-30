@@ -74,7 +74,7 @@
     };
 @endphp
 <header>
-    <nav class="fixed top-0 z-40 w-full border-b border-gray-200 bg-white md:left-64 md:w-[calc(100%-16rem)]">
+    <nav class="fixed top-0 z-40 w-full border-b border-gray-200 bg-white sm:px-5 md:left-64 md:w-[calc(100%-16rem)]">
         <div class="mx-auto flex h-16 w-full max-w-screen-2xl items-center gap-2 px-4 lg:px-12">
             <button
                 class="inline-flex items-center rounded-lg p-2 text-sm text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200 md:hidden"
@@ -82,29 +82,21 @@
                 aria-controls="drawer-navigation" aria-label="Buka menu navigasi">
                 <x-icon name="menu" class="w-5 h-5" />
             </button>
-            <a href="{{ route('home') }}" class="text-sm font-medium text-gray-500 hover:text-teal-700">
-                Alat Berat
-            </a>
-            @if ($breadcrumbs !== [])
-                <nav aria-label="Breadcrumb" class="hidden min-w-0 items-center gap-2 text-sm sm:flex">
-                    <span aria-hidden="true" class="text-gray-500">></span>
-                    @foreach ($breadcrumbs as $breadcrumb)
-                        @if (!$loop->last && $breadcrumb[1])
-                            <a href="{{ $breadcrumb[1] }}" class="truncate text-gray-500 hover:text-teal-700">
-                                {{ $breadcrumb[0] }}
-                            </a>
-                        @else
-                            <span
-                                @if ($loop->last) aria-current="page" class="truncate font-medium text-gray-900" @else class="truncate text-gray-500" @endif>
-                                {{ $breadcrumb[0] }}
-                            </span>
-                        @endif
-                        @if (!$loop->last)
-                            <span aria-hidden="true" class="text-gray-500 hover:text-teal-700">></span>
-                        @endif
-                    @endforeach
-                </nav>
-            @endif
+            <nav aria-label="Breadcrumb" class="flex min-w-0 items-center gap-2 text-sm">
+                <a href="{{ route('home') }}"
+                    class="hidden shrink-0 text-gray-500 transition-colors hover:text-teal-700 sm:block">Alat Berat</a>
+                @foreach ($breadcrumbs as [$crumbLabel, $crumbUrl])
+                    <x-icon name="chevron-right" class="hidden h-3.5 w-3.5 shrink-0 text-gray-400 sm:block" />
+                    @if ($loop->last)
+                        <span aria-current="page" class="truncate font-medium text-gray-900">{{ $crumbLabel }}</span>
+                    @elseif ($crumbUrl)
+                        <a href="{{ $crumbUrl }}"
+                            class="hidden truncate text-gray-500 transition-colors hover:text-teal-700 sm:block">{{ $crumbLabel }}</a>
+                    @else
+                        <span class="hidden truncate text-gray-500 sm:block">{{ $crumbLabel }}</span>
+                    @endif
+                @endforeach
+            </nav>
             @auth
                 @php
                     $usernameWords = preg_split('/[\s_.\-]+/', trim((string) auth()->user()->username), -1, PREG_SPLIT_NO_EMPTY);
@@ -114,7 +106,7 @@
                     $userInitials = mb_strtoupper($userInitials);
                     $userRoleLabel = auth()->user()->getRoleNames()->map(fn($role) => ucfirst(str_replace('_', ' ', $role)))->join(', ') ?: 'Tanpa role';
                 @endphp
-                <div class="ml-auto flex items-center gap-3">
+                <div class="ml-auto flex shrink-0 items-center gap-1">
                     @can('approvals.view')
                         @php
                             $pendingApprovalCount = \Illuminate\Support\Facades\DB::table('work_orders')
@@ -126,9 +118,9 @@
                             <button type="button" id="notification-button" data-dropdown-toggle="notif-dropdown"
                                 data-dropdown-placement="bottom-end" aria-haspopup="true"
                                 aria-label="Notifikasi approval"
-                                class="relative flex h-9 w-9 items-center justify-center rounded-full border border-teal-300 text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200">
+                                class="relative flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900">
                                 <x-icon name="bell" class="h-5 w-5" />
-                                <x-notification-badge :count="$pendingApprovalCount" class="absolute -right-1 -top-1" />
+                                <x-notification-badge :count="$pendingApprovalCount" class="absolute -right-0.5 -top-0.5" />
                             </button>
                             <div id="notif-dropdown"
                                 class="z-50 hidden w-80 divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white shadow-lg">
@@ -145,15 +137,19 @@
                     @endcan
                     <button type="button" data-theme-toggle aria-label="Mode gelap" title="Mode gelap"
                         aria-pressed="{{ request()->cookie('theme') === 'dark' ? 'true' : 'false' }}"
-                        class="flex h-9 w-9 items-center justify-center rounded-full border border-teal-300 text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200">
+                        class="flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900">
                         <x-icon name="moon" class="h-5 w-5 dark:hidden" />
                         <x-icon name="sun" class="hidden h-5 w-5 dark:block" />
                     </button>
                     <button type="button" id="user-menu-button" data-dropdown-toggle="user-dropdown"
                         data-dropdown-placement="bottom-end" aria-haspopup="true" aria-label="Menu pengguna"
-                        class="flex items-center rounded-full focus:outline-none focus:ring-2 focus:ring-gray-200">
+                        class="ml-2 flex items-center gap-3 rounded-lg p-1 text-left transition-colors hover:bg-gray-100">
                         <span
-                            class="flex h-9 w-9 items-center justify-center rounded-full border border-teal-300 bg-teal-700 text-sm font-semibold text-white">{{ $userInitials }}</span>
+                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-700 text-xs font-semibold text-white">{{ $userInitials }}</span>
+                        <span class="hidden max-w-40 pr-2 lg:block">
+                            <span class="block truncate text-sm font-medium leading-5 text-gray-900">{{ auth()->user()->username }}</span>
+                            <span class="block truncate text-xs leading-4 text-gray-500">{{ $userRoleLabel }}</span>
+                        </span>
                     </button>
                     <div id="user-dropdown"
                         class="z-50 hidden w-56 divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white shadow-lg">
