@@ -295,6 +295,143 @@ document.addEventListener('submit', (event) => {
     }
 });
 
+// Page skeleton (components/page-skeleton.blade.php): replaces the content while the next page loads slowly.
+// Links that download a file never leave the page, so they opt out with data-no-skeleton.
+const SKELETON_DELAY = 300;
+const SLOW_CONNECTION_DELAY = 10000;
+
+document.addEventListener('DOMContentLoaded', () => {
+    const content = document.querySelector('[data-page-content]');
+    const skeleton = document.querySelector('[data-page-skeleton]');
+
+    if (!content || !skeleton) {
+        return;
+    }
+
+    const slowNotice = skeleton.querySelector('[data-skeleton-slow]');
+    const fallback = skeleton.querySelector('[data-skeleton-default]');
+    const variants = [fallback, ...skeleton.querySelectorAll('[data-skeleton-pattern]')];
+    let timers = [];
+    let scrollPosition = 0;
+
+    const stopTimers = () => {
+        timers.forEach(clearTimeout);
+        timers = [];
+    };
+
+    const showSkeleton = (path) => {
+        const active = variants.find((variant) => variant.dataset.skeletonPattern
+            && new RegExp(variant.dataset.skeletonPattern).test(path)) ?? fallback;
+        variants.forEach((variant) => { variant.hidden = variant !== active; });
+
+        if (!skeleton.hidden) {
+            return;
+        }
+
+        scrollPosition = window.scrollY;
+        content.hidden = true;
+        skeleton.hidden = false;
+        window.scrollTo(0, 0);
+
+        // On phones the open sidebar would cover the skeleton.
+        if (document.querySelector('[drawer-backdrop]')) {
+            document.querySelector('[data-drawer-hide]')?.click();
+        }
+    };
+
+    const hideSkeleton = () => {
+        stopTimers();
+
+        if (skeleton.hidden) {
+            return;
+        }
+
+        skeleton.hidden = true;
+        slowNotice.hidden = true;
+        content.hidden = false;
+        window.scrollTo(0, scrollPosition);
+    };
+
+    const waitFor = (url) => {
+        stopTimers();
+        slowNotice.hidden = true;
+        timers = [
+            setTimeout(() => showSkeleton(url.pathname), SKELETON_DELAY),
+            setTimeout(() => { slowNotice.hidden = false; }, SLOW_CONNECTION_DELAY),
+        ];
+    };
+
+    const opensHere = (element) => !element.hasAttribute('data-no-skeleton') && ['', '_self'].includes(element.target);
+
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest('a[href]');
+
+        if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+            return;
+        }
+
+        const url = new URL(link.href, window.location.href);
+        const isAnchor = link.getAttribute('href').includes('#')
+            && url.pathname === window.location.pathname && url.search === window.location.search;
+
+        if (url.origin === window.location.origin && !isAnchor && !link.hasAttribute('download') && opensHere(link)) {
+            waitFor(url);
+        }
+    });
+
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+
+        if (!event.defaultPrevented && form.method === 'get' && opensHere(form)) {
+            waitFor(new URL(form.getAttribute('action') || '', window.location.href));
+        }
+    });
+
+    skeleton.querySelector('[data-skeleton-cancel]').addEventListener('click', () => {
+        window.stop();
+        hideSkeleton();
+    });
+
+    // The browser's Back button can restore this page exactly as it was left, skeleton included.
+    window.addEventListener('pageshow', hideSkeleton);
+});
+
+// Login screen: covers the form while a slow server handles the sign in (components/loading-screen.blade.php).
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.querySelector('[data-login-form]');
+    const screen = document.querySelector('[data-loading-screen]');
+
+    if (!form || !screen) {
+        return;
+    }
+
+    const slowNotice = screen.querySelector('[data-loading-slow]');
+    const submit = form.querySelector('[type="submit"]');
+    let timers = [];
+
+    const reset = () => {
+        timers.forEach(clearTimeout);
+        screen.classList.remove('boot-loader--active');
+        slowNotice.hidden = true;
+        submit.disabled = false;
+    };
+
+    form.addEventListener('submit', () => {
+        submit.disabled = true;
+        timers = [
+            setTimeout(() => screen.classList.add('boot-loader--active'), SKELETON_DELAY),
+            setTimeout(() => { slowNotice.hidden = false; }, SLOW_CONNECTION_DELAY),
+        ];
+    });
+
+    screen.querySelector('[data-loading-cancel]').addEventListener('click', () => {
+        window.stop();
+        reset();
+    });
+
+    window.addEventListener('pageshow', reset);
+});
+
 // Accounting approval bell (layouts/navhead.blade.php): polls the pending approvals summary.
 document.addEventListener('DOMContentLoaded', () => {
     const root = document.querySelector('[data-approval-notifications]');

@@ -11,6 +11,7 @@
 </head>
 
 <body class="min-h-screen bg-teal-50">
+    <x-loading-screen />
     <main class="flex min-h-screen items-center justify-center p-4 sm:p-6">
         <div class="grid w-full max-w-md overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm lg:max-w-5xl lg:grid-cols-2">
             <div class="m-3 hidden min-h-150 flex-col justify-between overflow-hidden rounded-xl bg-teal-700 lg:flex">
@@ -33,7 +34,8 @@
                     <p class="mt-2 text-sm text-gray-500">Masuk menggunakan akun admin atau accounting.</p>
                 </div>
 
-                <form method="POST" action="{{ route('login.store') }}" autocomplete="on" class="space-y-5">
+                <form method="POST" action="{{ route('login.store') }}" autocomplete="on" class="space-y-5"
+                    data-login-form>
                     @csrf
                     <div>
                         <label for="username" class="mb-2 block text-sm font-medium text-gray-900">Username</label>

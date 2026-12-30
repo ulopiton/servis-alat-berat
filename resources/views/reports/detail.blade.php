@@ -58,7 +58,7 @@
                                             <p class="min-w-0 truncate text-sm font-medium text-gray-800"
                                                 title="{{ $attachment['name'] }}">{{ $attachment['name'] }}</p>
                                             @if ($attachment['exists'])
-                                                <a href="{{ $attachment['download_url'] }}"
+                                                <a href="{{ $attachment['download_url'] }}" data-no-skeleton
                                                     class="btn btn-sm btn-success shrink-0">Unduh</a>
                                             @endif
                                         </div>

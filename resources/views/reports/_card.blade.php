@@ -15,13 +15,13 @@
             <p class="mt-1 text-sm text-gray-500">{{ $description }}</p>
         </div>
         <div class="flex shrink-0 gap-2">
-            <a href="{{ route('reports.export', array_merge(['report' => $reportType, 'format' => 'csv'], $queryFilters)) }}"
+            <a href="{{ route('reports.export', array_merge(['report' => $reportType, 'format' => 'csv'], $queryFilters)) }}" data-no-skeleton
                 class="btn btn-sm btn-success">Ekspor
                 CSV</a>
-            <a href="{{ route('reports.export', array_merge(['report' => $reportType, 'format' => 'xlsx'], $queryFilters)) }}"
+            <a href="{{ route('reports.export', array_merge(['report' => $reportType, 'format' => 'xlsx'], $queryFilters)) }}" data-no-skeleton
                 class="btn btn-sm btn-success">Ekspor
                 Excel</a>
-            <a href="{{ route('reports.export', array_merge(['report' => $reportType, 'format' => 'pdf'], $queryFilters)) }}"
+            <a href="{{ route('reports.export', array_merge(['report' => $reportType, 'format' => 'pdf'], $queryFilters)) }}" data-no-skeleton
                 class="btn btn-sm btn-success">Ekspor PDF</a>
         </div>
     </div>

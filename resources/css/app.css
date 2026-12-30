@@ -395,6 +395,29 @@ a[class*='focus:ring']:focus {
     color: #6b7280;
 }
 
+/* Loading placeholder (components/page-skeleton.blade.php). */
+.skeleton {
+    border-radius: 0.5rem;
+    background-color: #e5e7eb;
+    animation: skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+.dark .skeleton {
+    background-color: #374151;
+}
+
+@keyframes skeleton-pulse {
+    50% {
+        opacity: 0.5;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .skeleton {
+        animation: none;
+    }
+}
+
 /* Universal toast notifications (resources/js/app.js). */
 
 /* Colors. Dark mode follows a "dark" class or data-theme="dark" on any ancestor. */

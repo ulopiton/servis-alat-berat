@@ -65,7 +65,7 @@
                                             <figcaption class="flex items-center justify-between gap-2 p-2 text-xs">
                                                 <span class="truncate text-gray-700" title="{{ $attachment['name'] }}">{{ $attachment['name'] }}</span>
                                                 @if ($attachment['exists'])
-                                                    <a href="{{ $attachment['download_url'] }}" class="shrink-0 font-medium text-teal-700 hover:underline">Unduh</a>
+                                                    <a href="{{ $attachment['download_url'] }}" data-no-skeleton class="shrink-0 font-medium text-teal-700 hover:underline">Unduh</a>
                                                 @endif
                                             </figcaption>
                                         </figure>

@@ -16,7 +16,10 @@
         @include('layouts.navhead')
         @include('layouts.sidebar')
         <main class="flex flex-1 flex-col pt-16 md:ml-64">
-            @yield('content')
+            <div data-page-content class="flex flex-1 flex-col">
+                @yield('content')
+            </div>
+            <x-page-skeleton />
         </main>
 
         <footer class="md:ml-64">
