@@ -7,9 +7,10 @@ use Illuminate\Validation\ValidationException;
 
 class CompleteWorkOrderService
 {
-    public function complete(string $workOrderNumber, array $attributes, int $adminId): void
+    /** Runs when accounting approves a work order: parts leave stock and the service request closes. */
+    public function complete(string $workOrderNumber, int $userId): void
     {
-        $completed = DB::transaction(function () use ($workOrderNumber, $attributes, $adminId): bool {
+        $completed = DB::transaction(function () use ($workOrderNumber, $userId): bool {
             $workOrder = DB::table('work_orders')
                 ->where('wo_number', $workOrderNumber)
                 ->lockForUpdate()
@@ -18,11 +19,11 @@ class CompleteWorkOrderService
 
             // Completion is idempotent. Serialized units become "used" and leave stock;
             // non-serialized items only get a reporting row (their master stock stays 0).
-            if ($workOrder->wo_status === 'finished') {
+            if ($workOrder->completed_at !== null) {
                 return false;
             }
-            if ($workOrder->wo_status !== 'proccessed') {
-                $this->fail('status', 'Work order ini tidak dapat diselesaikan dalam status saat ini.');
+            if ($workOrder->cancelled_at !== null) {
+                $this->fail('status', 'Work order yang dibatalkan tidak dapat diselesaikan.');
             }
             if ($workOrder->wo_status_approval !== 'approved') {
                 $this->fail('status', 'Work order hanya dapat diselesaikan setelah disetujui.');
@@ -141,10 +142,7 @@ class CompleteWorkOrderService
             }
 
             DB::table('work_orders')->where('wo_number', $workOrderNumber)->update([
-                'mechanic_name' => $attributes['mechanic_name'] ?? null,
-                'completed_by' => $adminId,
-                'started_at' => $attributes['started_at'] ?? null,
-                'wo_status' => 'finished',
+                'completed_by' => $userId,
                 'completed_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -155,22 +153,21 @@ class CompleteWorkOrderService
 
         if ($completed) {
             AuditLog::record('work_order.completed', 'work_order', $workOrderNumber, 'success', [
-                'from_status' => 'proccessed',
-                'to_status' => 'finished',
+                'to_status' => 'completed',
             ]);
         }
     }
 
     /**
-     * A service request may have several active work orders; it is finished only when at least
-     * one work order is finished and none is still in progress (cancelled ones are ignored).
+     * A service request is finished once its work order is approved. Older requests may hold
+     * several work orders, so none of the others may still be waiting. Cancelled ones are ignored.
      */
     public static function closeRequestWhenAllWorkOrdersFinished(string $requestNumber): void
     {
-        $workOrders = DB::table('work_orders')->where('request_number', $requestNumber);
+        $workOrders = DB::table('work_orders')->where('request_number', $requestNumber)->whereNull('cancelled_at');
 
-        if ((clone $workOrders)->where('wo_status', 'proccessed')->exists()
-            || ! (clone $workOrders)->where('wo_status', 'finished')->exists()) {
+        if ((clone $workOrders)->where('wo_status_approval', '!=', 'approved')->exists()
+            || ! (clone $workOrders)->where('wo_status_approval', 'approved')->exists()) {
             return;
         }
 

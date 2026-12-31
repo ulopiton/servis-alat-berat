@@ -27,10 +27,10 @@ class DashboardTest extends TestCase
     {
         $this->travelTo('2026-06-15 10:00:00');
         $user = $this->userWithRole('admin');
-        $this->insertServiceWithWorkOrder($user->id_user, 'SRV-1', 'WO-1', 'selesai', 'approved', 'finished', now()->toDateTimeString());
-        $this->insertServiceWithWorkOrder($user->id_user, 'SRV-2', 'WO-2', 'proses', 'submitted', 'proccessed', now()->toDateTimeString());
-        $this->insertServiceWithWorkOrder($user->id_user, 'SRV-3', 'WO-3', 'proses', 'approved', 'cancelled', now()->toDateTimeString());
-        $this->insertServiceWithWorkOrder($user->id_user, 'SRV-4', 'WO-4', 'selesai', 'approved', 'finished', now()->subMonths(2)->toDateTimeString());
+        $this->insertServiceWithWorkOrder($user->id_user, 'SRV-1', 'WO-1', 'selesai', 'approved', now()->toDateTimeString());
+        $this->insertServiceWithWorkOrder($user->id_user, 'SRV-2', 'WO-2', 'proses', 'submitted', now()->toDateTimeString());
+        $this->insertServiceWithWorkOrder($user->id_user, 'SRV-3', 'WO-3', 'proses', 'approved', now()->toDateTimeString(), true);
+        $this->insertServiceWithWorkOrder($user->id_user, 'SRV-4', 'WO-4', 'selesai', 'approved', now()->subMonths(2)->toDateTimeString());
         DB::table('items')->insert(['code_item' => 'OLI', 'nama_item' => 'Oli', 'kategori_item' => 'Oli', 'satuan_item' => 'liter']);
         DB::table('stock_movements')->insert([
             ['code_item' => 'OLI', 'quantity_status' => 'out', 'quantity' => 5, 'created_at' => now()],
@@ -53,7 +53,7 @@ class DashboardTest extends TestCase
             ->assertViewHas('requestCount', 1);
     }
 
-    private function insertServiceWithWorkOrder(int $userId, string $request, string $workOrder, string $status, string $approval, string $workOrderStatus, string $createdAt): void
+    private function insertServiceWithWorkOrder(int $userId, string $request, string $workOrder, string $status, string $approval, string $createdAt, bool $cancelled = false): void
     {
         $vehicleId = DB::table('vehicles')->insertGetId(['plat_kendaraan' => $request, 'nomor_body' => $request], 'id_vehicle');
         DB::table('service_requests')->insert([
@@ -62,7 +62,7 @@ class DashboardTest extends TestCase
         ]);
         DB::table('work_orders')->insert([
             'wo_number' => $workOrder, 'request_number' => $request, 'wo_status_approval' => $approval,
-            'wo_status' => $workOrderStatus, 'created_at' => $createdAt,
+            'cancelled_at' => $cancelled ? $createdAt : null, 'created_at' => $createdAt,
         ]);
     }
 }

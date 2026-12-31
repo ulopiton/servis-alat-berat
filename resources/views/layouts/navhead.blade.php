@@ -111,7 +111,7 @@
                         @php
                             $pendingApprovalCount = \Illuminate\Support\Facades\DB::table('work_orders')
                                 ->where('wo_status_approval', 'submitted')
-                                ->where('wo_status', 'proccessed')
+                                ->whereNull('cancelled_at')
                                 ->count();
                         @endphp
                         <div data-approval-notifications data-endpoint="{{ route('approvals.pending-summary') }}">

@@ -52,7 +52,8 @@ class StockMovementController extends Controller
         abort_unless(auth()->user()->can('stock-movements.view'), 403);
 
         $workOrders = DB::table('work_orders')
-            ->where('wo_status', 'finished')
+            ->where('wo_status_approval', 'approved')
+            ->whereNull('cancelled_at')
             ->orderByDesc('wo_number')
             ->limit(200)
             ->get(['wo_number', 'request_number']);
@@ -77,9 +78,9 @@ class StockMovementController extends Controller
     {
         abort_unless(auth()->user()->can('stock-movements.view'), 403);
 
-        $record = DB::table('work_orders')->where('wo_number', $workOrder)->first(['wo_status']);
+        $record = DB::table('work_orders')->where('wo_number', $workOrder)->first(['wo_status_approval', 'cancelled_at']);
         abort_if($record === null, 404);
-        if ($record->wo_status !== 'finished') {
+        if ($record->wo_status_approval !== 'approved' || $record->cancelled_at !== null) {
             return response()->json([]);
         }
 
@@ -126,8 +127,8 @@ class StockMovementController extends Controller
         ]);
 
         DB::transaction(function () use ($validated): void {
-            $workOrder = DB::table('work_orders')->where('wo_number', $validated['wo_number'])->lockForUpdate()->first(['wo_status']);
-            if ($workOrder === null || $workOrder->wo_status !== 'finished') {
+            $workOrder = DB::table('work_orders')->where('wo_number', $validated['wo_number'])->lockForUpdate()->first(['wo_status_approval', 'cancelled_at']);
+            if ($workOrder === null || $workOrder->wo_status_approval !== 'approved' || $workOrder->cancelled_at !== null) {
                 $this->fail('wo_number', 'Retur hanya dapat dicatat untuk work order yang sudah selesai.');
             }
 

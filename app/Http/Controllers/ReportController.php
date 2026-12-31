@@ -78,7 +78,7 @@ class ReportController extends Controller
                 'Laporan Work Order',
                 'Work order, kendaraan, dan status prosesnya.',
                 'Nomor WO, nomor pengajuan, kendaraan, atau keluhan',
-                ['Tanggal dibuat', 'Nomor work order', 'Nomor pengajuan', 'Kendaraan', 'Nomor polisi', 'Keluhan', 'Status approval', 'Status work order'],
+                ['Tanggal dibuat', 'Nomor work order', 'Nomor pengajuan', 'Kendaraan', 'Nomor polisi', 'Keluhan', 'Status approval'],
                 $this->workOrderQuery($filters)
                     ->orderByRaw('SUBSTR(wo.wo_number, 4, 8) DESC')
                     ->orderByRaw('SUBSTR(wo.wo_number, -3) DESC')
@@ -92,8 +92,7 @@ class ReportController extends Controller
                         'Kendaraan' => $row->merek_kendaraan,
                         'Nomor polisi' => $row->plat_kendaraan,
                         'Keluhan' => $row->complaint ?: '—',
-                        'Status approval' => $this->workOrderApprovalStatus($row->wo_status_approval),
-                        'Status work order' => $this->workOrderStatus($row->wo_status),
+                        'Status approval' => $this->workOrderStatus($row),
                     ]),
             ],
         };
@@ -171,7 +170,8 @@ class ReportController extends Controller
                     ->join('work_orders as wo', 'wo.wo_number', '=', 'woi.wo_number')
                     ->join('items as item', 'item.code_item', '=', 'woi.code_item')
                     ->where('woi.id_wo_item', (int) $itemId)
-                    ->where('wo.wo_status', 'finished')
+                    ->where('wo.wo_status_approval', 'approved')
+                    ->whereNull('wo.cancelled_at')
                     ->first([
                         'woi.id_wo_item', 'woi.wo_number', 'woi.code_item', 'woi.serial_number', 'woi.quantity',
                         'wo.created_at', 'wo.request_number', 'item.nama_item', 'item.kategori_item', 'item.satuan_item',
@@ -265,12 +265,11 @@ class ReportController extends Controller
             $sections = ['Work order terkait' => DB::table('work_orders')
                 ->where('request_number', $record)
                 ->orderBy('created_at')
-                ->get(['wo_number', 'created_at', 'wo_status_approval', 'wo_status'])
+                ->get(['wo_number', 'created_at', 'wo_status_approval', 'cancelled_at'])
                 ->map(fn ($wo): array => [
                     'Nomor WO' => $wo->wo_number,
                     'Tanggal dibuat' => $this->formatDate($wo->created_at),
-                    'Approval' => $this->workOrderApprovalStatus($wo->wo_status_approval),
-                    'Status kerja' => $this->workOrderStatus($wo->wo_status),
+                    'Approval' => $this->workOrderStatus($wo),
                 ])->all()];
         } else {
             $workOrder = DB::table('work_orders as wo')
@@ -279,7 +278,7 @@ class ReportController extends Controller
                 ->leftJoin('drivers as driver', 'driver.id_driver', '=', 'vehicle.id_driver')
                 ->where('wo.wo_number', $record)
                 ->first([
-                    'wo.wo_number', 'wo.request_number', 'wo.created_at', 'wo.wo_status_approval', 'wo.wo_status',
+                    'wo.wo_number', 'wo.request_number', 'wo.created_at', 'wo.wo_status_approval',
                     'wo.cancel_reason', 'wo.cancelled_at',
                     'sr.driver_name', 'sr.last_km', 'sr.complaint',
                     'vehicle.plat_kendaraan', 'vehicle.nomor_body', 'vehicle.merek_kendaraan',
@@ -291,9 +290,8 @@ class ReportController extends Controller
             $details = [
                 'Nomor work order' => $workOrder->wo_number,
                 'Tanggal dibuat' => $this->formatDate($workOrder->created_at),
-                'Status approval' => $this->workOrderApprovalStatus($workOrder->wo_status_approval),
-                'Status work order' => $this->workOrderStatus($workOrder->wo_status),
-                ...($workOrder->wo_status === 'cancelled' ? [
+                'Status approval' => $this->workOrderStatus($workOrder),
+                ...($workOrder->cancelled_at !== null ? [
                     'Alasan pembatalan' => $workOrder->cancel_reason ?: '—',
                     'Tanggal pembatalan' => $this->formatDate($workOrder->cancelled_at),
                 ] : []),
@@ -418,7 +416,8 @@ class ReportController extends Controller
 
         $workOrderUsage = DB::table('work_order_items as woi')
             ->join('work_orders as wo', 'wo.wo_number', '=', 'woi.wo_number')
-            ->where('wo.wo_status', 'finished')
+            ->where('wo.wo_status_approval', 'approved')
+            ->whereNull('wo.cancelled_at')
             ->whereNotExists(function ($query): void {
                 $query->selectRaw('1')
                     ->from('stock_movements as existing')
@@ -531,7 +530,7 @@ class ReportController extends Controller
                 'wo.request_number',
                 'wo.created_at',
                 'wo.wo_status_approval',
-                'wo.wo_status',
+                'wo.cancelled_at',
                 'sr.complaint',
                 'vehicle.plat_kendaraan',
                 'vehicle.merek_kendaraan',
@@ -583,7 +582,7 @@ class ReportController extends Controller
 
         return [
             'Laporan Work Order',
-            ['Tanggal dibuat', 'Nomor work order', 'Nomor pengajuan', 'Kendaraan', 'Nomor polisi', 'Keluhan', 'Status approval', 'Status work order'],
+            ['Tanggal dibuat', 'Nomor work order', 'Nomor pengajuan', 'Kendaraan', 'Nomor polisi', 'Keluhan', 'Status approval'],
             $records->map(fn ($row): array => [
                 $this->formatDate($row->created_at),
                 $row->wo_number,
@@ -591,8 +590,7 @@ class ReportController extends Controller
                 $row->merek_kendaraan,
                 $row->plat_kendaraan,
                 $row->complaint,
-                $this->workOrderApprovalStatus($row->wo_status_approval),
-                $this->workOrderStatus($row->wo_status),
+                $this->workOrderStatus($row),
             ])->all(),
         ];
     }
@@ -617,14 +615,12 @@ class ReportController extends Controller
         };
     }
 
-    private function workOrderStatus(string $status): string
+    /** A cancelled work order has no meaningful approval state anymore. */
+    private function workOrderStatus(object $workOrder): string
     {
-        return match ($status) {
-            'proccessed' => 'Dalam proses',
-            'finished' => 'Selesai',
-            'cancelled' => 'Dibatalkan',
-            default => $status,
-        };
+        return $workOrder->cancelled_at !== null
+            ? 'Dibatalkan'
+            : $this->workOrderApprovalStatus($workOrder->wo_status_approval);
     }
 
     private function serviceStatus(string $status): string

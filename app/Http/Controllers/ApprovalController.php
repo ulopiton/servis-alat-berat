@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AuditLog;
+use App\Services\CompleteWorkOrderService;
 use App\Services\WorkOrderAttachments;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -23,7 +24,7 @@ class ApprovalController extends Controller
             ->join('service_requests as sr', 'sr.request_number', '=', 'wo.request_number')
             ->join('vehicles as v', 'v.id_vehicle', '=', 'sr.id_vehicle')
             ->where('wo.wo_status_approval', 'submitted')
-            ->where('wo.wo_status', 'proccessed')
+            ->whereNull('wo.cancelled_at')
             ->orderBy('wo.created_at')
             ->get([
                 'wo.wo_number', 'wo.request_number', 'wo.created_at',
@@ -59,7 +60,7 @@ class ApprovalController extends Controller
 
         $pending = fn () => DB::table('work_orders as wo')
             ->where('wo.wo_status_approval', 'submitted')
-            ->where('wo.wo_status', 'proccessed');
+            ->whereNull('wo.cancelled_at');
 
         $latest = $pending()
             ->join('service_requests as sr', 'sr.request_number', '=', 'wo.request_number')
@@ -80,7 +81,7 @@ class ApprovalController extends Controller
         ]);
     }
 
-    public function decide(Request $request, string $workOrder): RedirectResponse
+    public function decide(Request $request, string $workOrder, CompleteWorkOrderService $completionService): RedirectResponse
     {
         abort_unless($request->user()->can('approvals.approve'), 403);
         $validated = $request->validate([
@@ -88,10 +89,10 @@ class ApprovalController extends Controller
             'alasan' => ['nullable', 'string', 'max:5000', 'required_if:approval_decision,rejected'],
         ]);
 
-        DB::transaction(function () use ($request, $workOrder, $validated): void {
+        DB::transaction(function () use ($request, $workOrder, $validated, $completionService): void {
             $record = DB::table('work_orders')->where('wo_number', $workOrder)->lockForUpdate()->first();
             abort_if($record === null, 404);
-            abort_unless($record->wo_status === 'proccessed', 409, 'Work order ini sudah dibatalkan atau selesai.');
+            abort_unless($record->cancelled_at === null, 409, 'Work order ini sudah dibatalkan.');
             abort_unless($record->wo_status_approval === 'submitted', 409, 'Work order ini sudah diproses.');
 
             DB::table('work_orders')->where('wo_number', $workOrder)->update([
@@ -121,6 +122,9 @@ class ApprovalController extends Controller
 
                 $serials = DB::table('work_order_items')->where('wo_number', $workOrder)->whereNotNull('serial_number')->pluck('serial_number');
                 DB::table('item_units')->whereIn('serial_number', $serials)->where('status', 'reserved')->update(['status' => 'available']);
+            } else {
+                // Same transaction: if the stock cannot be issued, the approval is rolled back too.
+                $completionService->complete($workOrder, (int) $request->user()->id_user);
             }
         });
 

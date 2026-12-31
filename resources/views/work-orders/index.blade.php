@@ -10,13 +10,8 @@
             'approved' => ['Disetujui', 'bg-teal-50 text-teal-700'],
             'rejected' => ['Ditolak', 'bg-red-50 text-red-700'],
         ];
-        $statusLabels = [
-            'in_progress' => ['Dalam proses', 'bg-blue-50 text-blue-700'],
-            'completed' => ['Selesai', 'bg-teal-50 text-teal-700'],
-            'cancelled' => ['Dibatalkan', 'bg-red-50 text-red-700'],
-        ];
-        $resubmitMode = $editWorkOrder !== null && old('resubmit') === '1';
-        $editMode = $editWorkOrder !== null && !$resubmitMode;
+        $resubmitNumber = old('resubmit') === '1' ? old('editing_wo_number') : null;
+        $resubmitMode = filled($resubmitNumber);
         $autoOpenModal = $errors->any() && old('work_order_form') === '1';
         $oldItems = old('items', [['code_item' => '', 'serial_number' => '', 'quantity' => 1]]);
         if (!is_array($oldItems) || $oldItems === []) {
@@ -49,8 +44,8 @@
                             <li>Lampirkan dokumen/foto bila ada, lalu simpan. Work order dikirim untuk <strong>approval</strong>.</li>
                             <li>Status approval: <em>Menunggu approval</em> &rarr; <em>Disetujui</em> atau <em>Ditolak</em>. Alasan penolakan tampil di kolom status.</li>
                             <li>Jika <strong>ditolak</strong>, klik <strong>Edit &amp; ajukan ulang</strong>, perbaiki data, lalu kirim kembali.</li>
-                            <li>Setelah <strong>disetujui</strong> dan pekerjaan selesai, klik <strong>Selesaikan</strong> dan ubah status menjadi Selesai.</li>
-                            <li><strong>Batalkan</strong> memerlukan alasan. Data tidak dihapus dan alasan tampil di laporan.</li>
+                            <li>Setelah <strong>disetujui</strong>, work order selesai dan terkunci: stok tercatat keluar, pengajuan servis menjadi Selesai, dan hanya bisa dilihat detailnya.</li>
+                            <li>Satu pengajuan servis hanya untuk satu work order. <strong>Batalkan</strong> hanya bisa sebelum disetujui dan memerlukan alasan. Data tidak dihapus dan alasan tampil di laporan.</li>
                         </ol>
                     </x-guide-modal>
                     @can('work-orders.create')
@@ -83,7 +78,6 @@
                                 <th class="px-4 py-3">Tanggal pengajuan</th>
                                 <th class="px-4 py-3">Suku cadang</th>
                                 <th class="px-4 py-3">Approval</th>
-                                <th class="px-4 py-3">Status kerja</th>
                                 <th class="px-4 py-3">Aksi</th>
                             </tr>
                         </thead>
@@ -93,8 +87,9 @@
                                     [$approvalLabel, $approvalClass] = $approvalLabels[
                                         $workOrder->wo_status_approval
                                     ] ?? ['Tidak diketahui', 'bg-gray-100 text-gray-700'];
-                                    [$statusLabel, $statusClass] = $statusLabels[$workOrder->status]
-                                        ?? [$workOrder->status, 'bg-gray-100 text-gray-700'];
+                                    if ($workOrder->cancelled_at !== null) {
+                                        [$approvalLabel, $approvalClass] = ['Dibatalkan', 'bg-red-50 text-red-700'];
+                                    }
                                 @endphp
                                 <tr>
                                     <td class="whitespace-nowrap px-5 py-4 font-semibold text-gray-900">
@@ -111,43 +106,33 @@
                                     <td class="px-4 py-4">{{ $workOrder->item_count }} unit</td>
                                     <td class="px-4 py-4"><span
                                             class="inline-flex rounded-md px-2.5 py-1 text-xs font-medium {{ $approvalClass }}">{{ $approvalLabel }}</span>
-                                    </td>
-                                    <td class="px-4 py-4"><span
-                                            class="inline-flex rounded-md px-2.5 py-1 text-xs font-medium {{ $statusClass }}">{{ $statusLabel }}</span>
-                                        @if ($workOrder->status === 'cancelled' && $workOrder->cancel_reason)
+                                        @if ($workOrder->cancelled_at !== null && $workOrder->cancel_reason)
                                             <span class="mt-1 block text-xs text-red-700">Alasan: {{ $workOrder->cancel_reason }}</span>
-                                        @endif
-                                        @if ($workOrder->wo_status_approval === 'rejected' && ($rejectionReasons[$workOrder->wo_number] ?? null))
+                                        @elseif ($workOrder->wo_status_approval === 'rejected' && ($rejectionReasons[$workOrder->wo_number] ?? null))
                                             <span class="mt-1 block text-xs text-red-700">Ditolak: {{ $rejectionReasons[$workOrder->wo_number] }}</span>
                                         @endif
                                     </td>
                                     <td class="px-4 py-4">
                                         <div class="flex justify-start gap-3">
-                                            @if ($workOrder->wo_status_approval === 'rejected')
+                                            @can('reports.view')
+                                                <a href="{{ route('reports.detail', ['report' => 'work-orders', 'record' => $workOrder->wo_number]) }}"
+                                                    class="btn btn-sm btn-netral">Detail</a>
+                                            @endcan
+                                            @if ($workOrder->cancelled_at === null && $workOrder->wo_status_approval === 'rejected')
                                                 @can('work-orders.update')
                                                     @php($rejectedItems = $rejectedWorkOrderItems->get($workOrder->wo_number, collect())->values())
                                                     <button type="button" data-work-order-resubmit
                                                         data-action="{{ route('work_orders.update', $workOrder->wo_number) }}"
                                                         data-wo-number="{{ $workOrder->wo_number }}"
                                                         data-request-number="{{ $workOrder->request_number }}"
-                                                        data-request-label="{{ $workOrder->request_number }} Â· {{ $workOrder->plat_kendaraan }}"
+                                                        data-request-label="{{ $workOrder->request_number }} · {{ $workOrder->plat_kendaraan }}"
                                                         data-date="{{ \Illuminate\Support\Carbon::parse($workOrder->created_at)->format('Y-m-d') }}"
                                                         data-items="{{ base64_encode(json_encode($rejectedItems)) }}"
-                                                        class="link-edit font-medium hover:underline">Edit &amp; ajukan
-                                                        ulang</button>
+                                                        class="btn btn-sm btn-edit whitespace-nowrap"><x-icon
+                                                            name="edit" class="h-4 w-4" /> Edit &amp; ajukan ulang</button>
                                                 @endcan
                                             @endif
-                                            @if ($workOrder->status === 'in_progress' && $workOrder->wo_status_approval === 'approved')
-                                                @can('work-orders.update')
-                                                    <button type="button" data-work-order-edit
-                                                        data-action="{{ route('work_orders.update', $workOrder->wo_number) }}"
-                                                        data-wo-number="{{ $workOrder->wo_number }}"
-                                                        data-request-label="{{ $workOrder->request_number }} · {{ $workOrder->plat_kendaraan }}"
-                                                        data-status="{{ $workOrder->status }}"
-                                                        class="btn btn-sm btn-success">Selesaikan</button>
-                                                @endcan
-                                            @endif
-                                            @if (! in_array($workOrder->status, ['completed', 'cancelled'], true))
+                                            @if ($workOrder->cancelled_at === null && $workOrder->wo_status_approval !== 'approved')
                                                 @can('work-orders.cancel')
                                                     <button type="button" data-cancel-open="work-order-cancel-modal"
                                                         data-cancel-action="{{ route('work_orders.cancel', $workOrder->wo_number) }}"
@@ -160,7 +145,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7" class="px-5 py-10 text-center text-gray-500">Belum ada work order.
+                                    <td colspan="6" class="px-5 py-10 text-center text-gray-500">Belum ada work order.
                                     </td>
                                 </tr>
                             @endforelse
@@ -180,7 +165,7 @@
         <div class="flex items-start justify-between border-b border-gray-200 p-6">
             <div>
                 <h2 id="work-order-modal-title" class="text-xl font-semibold text-gray-900">
-                    {{ $editMode ? 'Selesaikan Work Order' : 'Buat Work Order' }}</h2>
+                    {{ $resubmitMode ? 'Edit Work Order '.$resubmitNumber : 'Buat Work Order' }}</h2>
                 <p class="mt-1 text-sm text-gray-500">Data kendaraan dan pengajuan akan terisi otomatis dari catatan servis.
                 </p>
             </div>
@@ -189,30 +174,28 @@
         </div>
 
         <form id="work-order-form" method="POST" enctype="multipart/form-data"
-            action="{{ $editWorkOrder !== null && !$resubmitMode
-                ? route('work_orders.update', $editWorkOrder->wo_number)
-                : route('work_orders.store') }}"
+            action="{{ $resubmitMode ? route('work_orders.update', $resubmitNumber) : route('work_orders.store') }}"
             data-store-action="{{ route('work_orders.store') }}"
             data-details-url="{{ route('work_orders.service-request-details', ['serviceRequest' => '__REQUEST__']) }}"
             class="space-y-5 p-6">
             @csrf
-            @if ($editMode)
+            @if ($resubmitMode)
                 @method('PUT')
             @endif
             <input type="hidden" name="work_order_form" value="1">
             <input type="hidden" name="editing_wo_number"
-                value="{{ old('editing_wo_number', $editWorkOrder?->wo_number ?? '') }}">
+                value="{{ old('editing_wo_number') }}">
             <input type="hidden" name="resubmit" value="{{ old('resubmit', '0') }}" data-resubmit-flag>
             <input type="hidden" name="request_number"
-                value="{{ old('request_number', $editWorkOrder?->request_number ?? '') }}" data-resubmit-request disabled>
+                value="{{ old('request_number') }}" data-resubmit-request disabled>
 
-            <div data-create-fields @class(['hidden' => $editMode])>
+            <div data-create-fields>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label for="work-order-request" class="mb-2 block text-sm font-medium text-gray-900">Nomor
                             pengajuan</label>
                         <select id="work-order-request" name="request_number"
-                            @if (!$editMode) required @endif @disabled($editMode)
+                            required
                             class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900">
                             <option value="">Pilih pengajuan servis</option>
                             @foreach ($validRequests as $serviceRequest)
@@ -220,6 +203,9 @@
                                     {{ $serviceRequest->request_number }} · {{ $serviceRequest->plat_kendaraan }}
                                 </option>
                             @endforeach
+                            @if ($resubmitMode)
+                                <option value="{{ old('request_number') }}" data-resubmit-option selected>{{ old('request_number') }}</option>
+                            @endif
                         </select>
                     </div>
                     <div>
@@ -324,24 +310,11 @@
                 </div>
             </div>
 
-            <div data-edit-fields @class(['hidden' => !$editMode])>
-                <p class="text-sm font-medium text-gray-700">Pengajuan servis</p>
-                <p data-edit-request class="mt-1 rounded-lg bg-gray-50 px-3 py-2.5 text-sm text-gray-700">
-                    {{ $editWorkOrder?->request_number ?? '' }}</p>
-                <label for="work-order-status" class="mb-2 mt-4 block text-sm font-medium text-gray-900">Status
-                    kerja</label>
-                <select id="work-order-status" name="status" data-work-order-status @disabled(!$editMode)
-                    class="block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm">
-                    <option value="in_progress" @selected(old('status', $editWorkOrder?->status ?? 'in_progress') === 'in_progress')>Dalam proses</option>
-                    <option value="completed" @selected(old('status', $editWorkOrder?->status ?? '') === 'completed')>Selesai</option>
-                </select>
-            </div>
-
             <div class="flex flex-col-reverse gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end">
                 <button type="button" data-work-order-close
                     class="btn btn-netral">Batal</button>
                 <button type="submit" data-work-order-submit
-                    class="btn btn-success">{{ $editMode ? 'Selesaikan WO' : 'Kirim ke approval' }}</button>
+                    class="btn btn-success">{{ $resubmitMode ? 'Ajukan ulang ke approval' : 'Kirim ke approval' }}</button>
             </div>
         </form>
     </dialog>
@@ -495,9 +468,6 @@
                 showAttachmentError([]);
                 renderAttachments();
             });
-            const createFields = document.querySelector('[data-create-fields]');
-            const editFields = document.querySelector('[data-edit-fields]');
-            const statusSelect = document.getElementById('work-order-status');
             const title = document.getElementById('work-order-modal-title');
             const submitButton = form.querySelector('[data-work-order-submit]');
             const editingNumber = form.elements.editing_wo_number;
@@ -506,12 +476,6 @@
             const itemCatalog = @js($itemCatalogPayload);
             const itemRowTemplate = document.querySelector('[data-item-row]')?.cloneNode(true);
             let activeDetailsRequest;
-
-            const setPanelEnabled = (panel, enabled) => {
-                panel.querySelectorAll('input, select, textarea').forEach((control) => {
-                    control.disabled = !enabled;
-                });
-            };
 
             const fillRequestDetails = async () => {
                 const selectedRequest = requestSelect.value;
@@ -689,10 +653,8 @@
                 resubmitFlag.value = '0';
                 resubmitRequest.disabled = true;
                 requestSelect.disabled = false;
-                createFields.classList.remove('hidden');
-                editFields.classList.add('hidden');
-                setPanelEnabled(createFields, true);
-                setPanelEnabled(editFields, false);
+                requestSelect.querySelector('[data-resubmit-option]')?.remove();
+                requestSelect.value = '';
                 title.textContent = 'Buat Work Order';
                 submitButton.textContent = 'Kirim ke approval';
                 const rows = [...document.querySelectorAll('[data-item-row]')];
@@ -716,16 +678,16 @@
                     form.action = button.dataset.action;
                     editingNumber.value = button.dataset.woNumber;
                     resubmitFlag.value = '1';
-                    createFields.classList.remove('hidden');
-                    editFields.classList.add('hidden');
-                    setPanelEnabled(createFields, true);
-                    setPanelEnabled(editFields, false);
                     requestSelect.disabled = true;
+                    // A request that already has a work order is not in the create list.
+                    requestSelect.querySelector('[data-resubmit-option]')?.remove();
+                    const option = new Option(button.dataset.requestLabel, button.dataset.requestNumber);
+                    option.dataset.resubmitOption = '';
+                    requestSelect.add(option);
                     requestSelect.value = button.dataset.requestNumber;
                     resubmitRequest.value = button.dataset.requestNumber;
                     resubmitRequest.disabled = false;
                     document.getElementById('tanggal-pengajuan').value = button.dataset.date;
-                    editFields.querySelector('[data-edit-request]').textContent = button.dataset.requestLabel;
 
                     const lines = JSON.parse(atob(button.dataset.items));
                     const container = document.querySelector('[data-items-container]');
@@ -750,43 +712,12 @@
                     modal.showModal();
                 }));
 
-            document.querySelectorAll('[data-work-order-edit]').forEach((button) => button.addEventListener('click',
-                () => {
-                    form.reset();
-                    setMethod('PUT');
-                    form.action = button.dataset.action;
-                    editingNumber.value = button.dataset.woNumber;
-                    resubmitFlag.value = '0';
-                    resubmitRequest.disabled = true;
-                    requestSelect.disabled = true;
-                    createFields.classList.add('hidden');
-                    editFields.classList.remove('hidden');
-                    setPanelEnabled(createFields, false);
-                    setPanelEnabled(editFields, true);
-                    statusSelect.value = 'completed';
-                    editFields.querySelector('[data-edit-request]').textContent = button.dataset.requestLabel;
-                    title.textContent = `Selesaikan ${button.dataset.woNumber}`;
-                    submitButton.textContent = 'Selesaikan WO';
-                    modal.showModal();
-                }));
-
             document.querySelectorAll('[data-work-order-close]').forEach((button) => button.addEventListener('click',
                 () => modal.close()));
             modal.addEventListener('cancel', (event) => event.preventDefault());
-            if (modal.dataset.autoOpen === 'true') {
-                createFields.classList.toggle('hidden', @json($editMode));
-                editFields.classList.toggle('hidden', !@json($editMode));
-                setPanelEnabled(createFields, !@json($editMode));
-                setPanelEnabled(editFields, @json($editMode));
-                requestSelect.disabled = @json($editMode || $resubmitMode);
-                resubmitRequest.disabled = !@json($resubmitMode);
-                submitButton.textContent = @json($editMode ? 'Selesaikan WO' : ($resubmitMode ? 'Ajukan ulang ke approval' : 'Kirim ke approval'));
-                modal.showModal();
-            } else {
-                setPanelEnabled(createFields, true);
-                setPanelEnabled(editFields, false);
-                resubmitRequest.disabled = true;
-            }
+            requestSelect.disabled = @json($resubmitMode);
+            resubmitRequest.disabled = !@json($resubmitMode);
+            if (modal.dataset.autoOpen === 'true') modal.showModal();
         })();
     </script>
 

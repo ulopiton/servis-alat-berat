@@ -47,16 +47,10 @@ class WorkOrderController extends Controller
                 'wo.request_number',
                 'wo.created_at',
                 'wo.wo_status_approval',
-                'wo.mechanic_name',
-                'wo.completed_by',
-                'wo.started_at',
-                'wo.completed_at',
                 'wo.cancel_reason',
-                DB::raw("CASE wo.wo_status WHEN 'proccessed' THEN 'in_progress' WHEN 'finished' THEN 'completed' ELSE wo.wo_status END as status"),
+                'wo.cancelled_at',
                 'sr.complaint',
                 'v.plat_kendaraan',
-                DB::raw('NULL as assigned_mechanic'),
-                DB::raw('NULL as completing_admin'),
                 DB::raw('COALESCE(work_order_item_counts.item_count, 0) as item_count'),
             )
             ->orderByRaw('SUBSTR(wo.wo_number, 4, 8) DESC')
@@ -67,6 +61,10 @@ class WorkOrderController extends Controller
         $validRequests = DB::table('service_requests as sr')
             ->join('vehicles as v', 'v.id_vehicle', '=', 'sr.id_vehicle')
             ->where('sr.servis_status', 'proses')
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')
+                ->from('work_orders as active_wo')
+                ->whereColumn('active_wo.request_number', 'sr.request_number')
+                ->whereNull('active_wo.cancelled_at'))
             ->orderByDesc('sr.created_at')
             ->get([
                 'sr.request_number',
@@ -79,13 +77,6 @@ class WorkOrderController extends Controller
             ->where('is_active', true)
             ->orderBy('nama_item')
             ->get(['code_item', 'nama_item', 'satuan_item', 'is_serialized']);
-
-        $editWorkOrder = old('editing_wo_number')
-            ? DB::table('work_orders')
-                ->where('wo_number', old('editing_wo_number'))
-                ->select('*', DB::raw("CASE wo_status WHEN 'proccessed' THEN 'in_progress' WHEN 'finished' THEN 'completed' ELSE wo_status END as status"))
-                ->first()
-            : null;
 
         $rejectedWorkOrderItems = $workOrders->getCollection()
             ->where('wo_status_approval', 'rejected')
@@ -111,7 +102,6 @@ class WorkOrderController extends Controller
             'workOrders',
             'validRequests',
             'itemCatalog',
-            'editWorkOrder',
             'rejectedWorkOrderItems',
             'search',
         ));
@@ -190,6 +180,9 @@ class WorkOrderController extends Controller
                 ) {
                     $this->fail('request_number', 'Catatan servis harus masih dalam proses.');
                 }
+                if (DB::table('work_orders')->where('request_number', $validated['request_number'])->whereNull('cancelled_at')->exists()) {
+                    $this->fail('request_number', 'Pengajuan ini sudah memiliki work order.');
+                }
 
                 $codes = collect($validated['items'])->pluck('code_item')->unique()->values();
                 $items = DB::table('items')->whereIn('code_item', $codes)->lockForUpdate()->get()->keyBy('code_item');
@@ -240,7 +233,6 @@ class WorkOrderController extends Controller
                     'wo_number' => $workOrderNumber,
                     'request_number' => $validated['request_number'],
                     'wo_status_approval' => 'submitted',
-                    'wo_status' => 'proccessed',
                     'created_at' => $date,
                     'updated_at' => now(),
                 ]);
@@ -268,34 +260,12 @@ class WorkOrderController extends Controller
         return redirect()->route('work_orders.index')->with('success', "Work order {$workOrderNumber} berhasil dibuat dan dikirim ke menu approval.");
     }
 
-    public function update(Request $request, string $workOrder, CompleteWorkOrderService $completionService): RedirectResponse
+    /** The only allowed edit: revise a rejected work order and send it back for approval. */
+    public function update(Request $request, string $workOrder): RedirectResponse
     {
         abort_unless($request->user()->can('work-orders.update'), 403);
-        if ($request->boolean('resubmit')) {
-            return $this->resubmitRejected($request, $workOrder);
-        }
 
-        $validated = $request->validate([
-            'status' => ['required', Rule::in(['in_progress', 'completed'])],
-            'mechanic_name' => ['nullable', 'integer', Rule::exists('mechanics', 'id_mechanic')->where('is_active', true)],
-            'started_at' => ['nullable', 'date'],
-        ]);
-
-        if ($validated['status'] === 'completed') {
-            $completionService->complete($workOrder, $validated, (int) $request->user()->getAuthIdentifier());
-        } else {
-            DB::transaction(function () use ($workOrder): void {
-                $locked = DB::table('work_orders')->where('wo_number', $workOrder)->lockForUpdate()->first();
-                abort_if($locked === null, 404);
-                if ($locked->wo_status_approval !== 'approved') {
-                    $this->fail('status', 'Work order hanya dapat diperbarui setelah disetujui.');
-                }
-                abort_if($locked->wo_status === 'finished', 403, 'Work order yang sudah selesai tidak dapat dibuka kembali.');
-                abort_if($locked->wo_status === 'cancelled', 409, 'Work order yang dibatalkan tidak dapat diubah.');
-            });
-        }
-
-        return redirect()->route('work_orders.index')->with('success', "Work order {$workOrder} berhasil diperbarui.");
+        return $this->resubmitRejected($request, $workOrder);
     }
 
     private function resubmitRejected(Request $request, string $workOrder): RedirectResponse
@@ -319,7 +289,7 @@ class WorkOrderController extends Controller
         DB::transaction(function () use ($validated, $workOrder): void {
             $locked = DB::table('work_orders')->where('wo_number', $workOrder)->lockForUpdate()->first();
             abort_if($locked === null, 404);
-            abort_unless($locked->wo_status === 'proccessed', 409, 'Work order yang sudah dibatalkan atau selesai tidak dapat diajukan ulang.');
+            abort_unless($locked->cancelled_at === null, 409, 'Work order yang sudah dibatalkan tidak dapat diajukan ulang.');
             abort_unless($locked->wo_status_approval === 'rejected', 409, 'Hanya work order yang ditolak yang dapat diajukan ulang.');
             if ($validated['request_number'] !== $locked->request_number) {
                 $this->fail('request_number', 'Nomor pengajuan pada work order tidak dapat diganti.');
@@ -424,11 +394,11 @@ class WorkOrderController extends Controller
             $current = DB::table('work_orders')->where('wo_number', $workOrder)->lockForUpdate()->first();
             abort_if($current === null, 404);
 
-            if ($current->wo_status === 'cancelled') {
+            if ($current->cancelled_at !== null) {
                 return false;
             }
-            if ($current->wo_status === 'finished') {
-                throw ValidationException::withMessages(['cancel_reason' => 'Work order yang sudah selesai tidak dapat dibatalkan.'])->errorBag('cancel');
+            if ($current->wo_status_approval === 'approved') {
+                throw ValidationException::withMessages(['cancel_reason' => 'Work order yang sudah disetujui tidak dapat dibatalkan.'])->errorBag('cancel');
             }
 
             $reservedSerials = DB::table('work_order_items')->where('wo_number', $workOrder)
@@ -443,7 +413,7 @@ class WorkOrderController extends Controller
                 'cancelled_at' => $now,
                 'updated_at' => $now,
             ];
-            DB::table('work_orders')->where('wo_number', $workOrder)->update($cancellation + ['wo_status' => 'cancelled']);
+            DB::table('work_orders')->where('wo_number', $workOrder)->update($cancellation);
             CompleteWorkOrderService::closeRequestWhenAllWorkOrdersFinished($current->request_number);
 
             return true;

@@ -112,7 +112,7 @@ class ServiceRequestController extends Controller
         $serviceRequest = $this->findRequest($serviceRequest);
         $hasWorkOrder = DB::table('work_orders')->where('request_number', $serviceRequest->request_number)->exists();
         $canEdit = auth()->user()->can('service-requests.update') && ! $hasWorkOrder && $serviceRequest->servis_status === 'proses';
-        $hasActiveWorkOrder = DB::table('work_orders')->where('request_number', $serviceRequest->request_number)->where('wo_status', '!=', 'cancelled')->exists();
+        $hasActiveWorkOrder = DB::table('work_orders')->where('request_number', $serviceRequest->request_number)->whereNull('cancelled_at')->exists();
         $canCancel = auth()->user()->can('service-requests.cancel') && ! $hasActiveWorkOrder && $serviceRequest->servis_status === 'proses';
 
         return view('service-requests.show', compact('serviceRequest', 'canEdit', 'canCancel'));
@@ -170,7 +170,7 @@ class ServiceRequestController extends Controller
                 return false;
             }
             abort_unless($current->servis_status === 'proses', 403, 'Pengajuan yang sudah selesai tidak dapat dibatalkan.');
-            abort_if(DB::table('work_orders')->where('request_number', $serviceRequest)->where('wo_status', '!=', 'cancelled')->exists(), 409, 'Pengajuan ini masih memiliki work order aktif. Batalkan work order-nya terlebih dahulu.');
+            abort_if(DB::table('work_orders')->where('request_number', $serviceRequest)->whereNull('cancelled_at')->exists(), 409, 'Pengajuan ini masih memiliki work order aktif. Batalkan work order-nya terlebih dahulu.');
 
             $now = now();
             DB::table('service_requests')->where('request_number', $serviceRequest)->update([

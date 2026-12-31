@@ -68,7 +68,7 @@ class DashboardController extends Controller
 
         $approvedWorkOrders = DB::table('work_orders')
             ->whereBetween('created_at', [$start, $end])
-            ->where('wo_status', '!=', 'cancelled')
+            ->whereNull('cancelled_at')
             ->where('wo_status_approval', 'approved')
             ->count();
 
